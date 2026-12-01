@@ -31,13 +31,13 @@ class _PawBotScreenState extends State<PawBotScreen> {
 
   // Preguntas sugeridas para facilitar la interacción rápida
   static const List<String> _suggestedQuestions = [
+    '¿Cuál canino está próximo a vacunación?',
     '¿Cuántos caninos están registrados?',
-    '¿Qué vacunas están registradas?',
     '¿Qué incidencias están pendientes?',
     '¿Cuál es el historial médico?',
+    '¿Qué significa el collar rojo?',
     '¿Cómo puedo reportar una incidencia?',
     '¿Qué cuidados necesita un cachorro?',
-    '¿Qué significa el collar rojo?',
     'Contactos de emergencia ESPOCH',
   ];
 
@@ -47,22 +47,15 @@ class _PawBotScreenState extends State<PawBotScreen> {
     final firstName = widget.user.name.trim().isNotEmpty
         ? widget.user.name.trim().split(' ').first
         : 'usuario';
-    final roleName = widget.user.isStaff ? 'Personal' : 'Estudiante';
 
     // Mensaje inicial de bienvenida
     _messages.add(
       PawBotMessage(
         text:
-            '¡Hola, **$firstName**! Soy **PawBot** 🐾, el asistente virtual inteligente de **Paw Track ESPOCH** (Sesión activa: *$roleName*).\n\n'
-            'Puedo ayudarte a consultar en tiempo real:\n'
-            '• **Caninos registrados** en el campus, edades y rasgos\n'
-            '• **Vacunas**, fechas aplicadas y próximas dosis\n'
-            '• **Historial médico** y atenciones veterinarias\n'
-            '• **Incidencias** y reportes según tus permisos\n'
-            '• **Cuidado canino** y ayuda para usar la aplicación\n\n'
-            'Selecciona una pregunta sugerida, escribe o toca el micrófono para hablar:',
+            '¡Hola, **$firstName**! Soy **PawBot** 🐾, tu asistente virtual de **Paw Track ESPOCH**.\n\n'
+            'Puedes preguntarme sobre los caninos del campus, próximas vacunaciones, historial médico, incidencias, cuidado canino o cómo usar la app.\n\n'
+            'Escribe tu pregunta, toca una sugerencia o usa el micrófono.',
         isUser: false,
-        sourceLabel: 'Asistente PawBot ESPOCH',
       ),
     );
   }
@@ -552,48 +545,6 @@ class _ChatBubble extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!isUser && message.sourceLabel != null) ...[
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: message.sourceLabel!.contains('Firestore')
-                            ? const Color(0xFFECFDF5)
-                            : const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            message.sourceLabel!.contains('Firestore')
-                                ? Icons.storage_rounded
-                                : Icons.auto_awesome_rounded,
-                            size: 12,
-                            color: message.sourceLabel!.contains('Firestore')
-                                ? const Color(0xFF15803D)
-                                : const Color(0xFF1E5BB0),
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              message.sourceLabel!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: message.sourceLabel!.contains('Firestore')
-                                    ? const Color(0xFF15803D)
-                                    : const Color(0xFF1E5BB0),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   _FormattedBotText(
                     text: message.text,
                     isUser: isUser,
