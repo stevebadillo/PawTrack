@@ -20,6 +20,14 @@ class AvatarService {
   /// Estilos que el usuario puede elegir para su perfil.
   static const List<String> userStyles = ['critters', 'fun-emoji', 'thumbs'];
 
+  /// Etiquetas localizadas que se muestran en el selector de estilos.
+  static String userStyleLabel(String style) => switch (style) {
+        'critters' => 'Animalitos',
+        'fun-emoji' => 'Emojis divertidos',
+        'thumbs' => 'Pulgares',
+        _ => style,
+      };
+
   /// Estilo por defecto para perfiles de usuario.
   static const String defaultUserStyle = 'critters';
 

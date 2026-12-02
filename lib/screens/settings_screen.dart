@@ -427,7 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                style,
+                                AvatarService.userStyleLabel(style),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: selected

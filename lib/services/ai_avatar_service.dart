@@ -53,10 +53,13 @@ class AiAvatarService {
   /// Prompt en inglés (los modelos responden mejor) con los rasgos del perro.
   static String buildPrompt(Dog dog, {bool fromPhoto = false}) {
     if (fromPhoto) {
-      return 'Turn this dog photo into a cute cartoon avatar, keep the same '
-          'dog, fur colors and markings, head and shoulders portrait, '
-          'centered, soft pastel blue background, clean flat illustration, '
-          'no text';
+      return 'Create a cute cartoon portrait of the exact same DOG in this '
+          'photo. The only subject is this one domestic dog. Keep it clearly '
+          'canine with the same muzzle, ears, fur colors and markings. Never '
+          'turn the dog into a person, human, humanoid, or another animal. '
+          'No people, no human faces, no humans in the background. Head and '
+          'shoulders portrait, centered, soft pastel blue background, clean '
+          'flat illustration, no text.';
     }
     final traits = <String>[
       if (dog.color.trim().isNotEmpty) '${dog.color.trim()} colored fur',
@@ -64,9 +67,11 @@ class AiAvatarService {
       if (dog.breedAnalysis.isNotEmpty) '${dog.breedAnalysis.first.name} mix',
       if (dog.hasRedCollar) 'wearing a red collar',
     ];
-    return 'Cute cartoon avatar of a friendly street dog, ${traits.join(', ')}, '
-        'head and shoulders portrait, centered, soft pastel blue background, '
-        'clean flat illustration, no text';
+    return 'A cute cartoon avatar of one friendly domestic DOG, the only '
+        'subject, ${traits.join(', ')}. Clearly a canine animal, never a '
+        'person, human, humanoid, or another animal. No people or human faces. '
+        'Head and shoulders portrait, centered, soft pastel blue background, '
+        'clean flat illustration, no text.';
   }
 
   /// Semilla estable por perro para que el resultado sea reproducible.
@@ -92,12 +97,17 @@ class AiAvatarService {
   static Future<Uint8List> generate(Dog dog, {http.Client? client}) =>
       _fetchImage(requestUri(dog), auth: usesPhoto(dog), client: client);
 
-  /// Prompt para convertir una foto de perfil en avatar caricatura.
+  /// Prompt para convertir una foto de perfil en avatar sin cambiar la especie
+  /// del sujeto: un perro debe seguir siendo perro y una persona, persona.
   static const String profilePrompt =
-      'Turn the person or pet in this photo into a cute cartoon avatar, keep '
-      'the same face features, hair or fur colors and expression, head and '
+      'Turn the exact same subject in this photo into a cute cartoon avatar. '
+      'Preserve the subject identity and species: if the photo shows a dog, '
+      'keep it the same clearly canine dog and never turn it into a person, '
+      'human, humanoid, or another animal; if it shows a person, keep the same '
+      'person. Do not replace the subject with a different species. Preserve '
+      'the same facial features, expression, and hair or fur colors. Head and '
       'shoulders portrait, centered, soft pastel blue background, clean flat '
-      'illustration, no text';
+      'illustration, no text.';
 
   /// URL de imagen→imagen (kontext) con una foto pública como referencia.
   static Uri photoToAvatarUri(String photoUrl, {int seed = 0}) => Uri.parse(
