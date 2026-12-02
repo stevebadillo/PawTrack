@@ -94,16 +94,18 @@ export default {
         imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
       return json({ error: 'La imagen no es válida o supera 5 MB.' }, 400);
     }
+    const isAvatarAction =
+      input?.action === 'dogAvatar' || input?.action === 'profileAvatar';
 
     try {
       const imageBytes = Uint8Array.from(atob(imageBase64), (character) =>
         character.charCodeAt(0),
       );
-      if (imageBytes.length > MAX_AVATAR_IMAGE_BYTES) {
+      if (isAvatarAction && imageBytes.length > MAX_AVATAR_IMAGE_BYTES) {
         return json({ error: 'La foto para el avatar supera 3.5 MB.' }, 400);
       }
 
-      if (input?.action === 'dogAvatar' || input?.action === 'profileAvatar') {
+      if (isAvatarAction) {
         const form = new FormData();
         const prompt = input.action === 'dogAvatar'
           ? 'Transform image 0 into a charming, clean flat cartoon avatar of the '
