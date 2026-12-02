@@ -9,6 +9,7 @@ import '../models/models.dart';
 import '../services/ai_avatar_service.dart';
 import '../services/auth_service.dart';
 import '../services/avatar_service.dart';
+import '../services/data_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppUser user;
@@ -26,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late String _style;
   late String _seed;
   Uint8List? _avatarBytes;
+  String? _avatarUrl;
   bool _savingAvatar = false;
   bool _avatarImageError = false;
 
@@ -58,6 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final savedStyle = data['avatarStyle'] as String?;
         final savedSeed = data['avatarSeed'] as String?;
         final savedBase64 = data['avatarBase64'] as String?;
+        final savedUrl = data['avatarUrl'] as String?;
 
         Uint8List? decodedBytes;
         if (savedBase64 != null && savedBase64.isNotEmpty) {
@@ -76,6 +79,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (savedSeed != null && savedSeed.isNotEmpty) {
             _seed = savedSeed;
           }
+          _avatarUrl =
+              savedUrl != null && savedUrl.isNotEmpty ? savedUrl : null;
           if (decodedBytes != null && decodedBytes.isNotEmpty) {
             _avatarBytes = decodedBytes;
           } else {
@@ -91,6 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _style = newStyle;
       _seed = newSeed;
       _avatarBytes = null;
+      _avatarUrl = null;
       _avatarImageError = false;
       _savingAvatar = true;
     });
@@ -107,6 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'avatarStyle': newStyle,
             'avatarSeed': newSeed,
             'avatarBase64': FieldValue.delete(),
+            'avatarUrl': FieldValue.delete(),
           },
           SetOptions(merge: true),
         );
@@ -152,6 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final encoded = base64Encode(bytes);
       setState(() {
         _avatarBytes = bytes;
+        _avatarUrl = null;
         _avatarImageError = false;
         _savingAvatar = true;
       });
@@ -165,6 +173,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           {
             'avatarType': 'photo',
             'avatarBase64': encoded,
+            'avatarUrl': FieldValue.delete(),
           },
           SetOptions(merge: true),
         );
@@ -186,13 +195,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String? tempStyle,
     String? tempSeed,
     Uint8List? tempBytes,
+    String? tempUrl,
+    bool ignoreSavedCustom = false,
     int size = 160,
   }) {
     if (tempBytes != null && tempBytes.isNotEmpty) {
       return MemoryImage(tempBytes);
     }
-    if (_avatarBytes != null && _avatarBytes!.isNotEmpty) {
+    if (tempUrl != null && tempUrl.isNotEmpty) {
+      return NetworkImage(tempUrl);
+    }
+    if (!ignoreSavedCustom &&
+        _avatarBytes != null &&
+        _avatarBytes!.isNotEmpty) {
       return MemoryImage(_avatarBytes!);
+    }
+    if (!ignoreSavedCustom && _avatarUrl != null && _avatarUrl!.isNotEmpty) {
+      return NetworkImage(_avatarUrl!);
     }
     return NetworkImage(
       _dicebearUrl(tempStyle ?? _style, tempSeed ?? _seed, size: size),
@@ -203,8 +222,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String tempStyle = _style;
     String tempSeed = _seed;
     Uint8List? tempBytes = _avatarBytes;
+    String? tempUrl = _avatarUrl;
     bool tempIsAi = false;
     bool generatingAi = false;
+    String? modalError;
 
     showModalBottomSheet(
       context: context,
@@ -253,6 +274,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             tempStyle: tempStyle,
                             tempSeed: tempSeed,
                             tempBytes: tempBytes,
+                            tempUrl: tempUrl,
+                            ignoreSavedCustom: true,
                             size: 200,
                           ),
                     child: generatingAi
@@ -267,6 +290,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                       ),
                     ),
+                  if (modalError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Text(
+                          modalError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFB91C1C),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 10,
@@ -277,7 +325,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onPressed: () {
                           setModalState(() {
                             tempBytes = null;
+                            tempUrl = null;
                             tempIsAi = false;
+                            modalError = null;
                             tempSeed = '${_userKey}_${Random().nextInt(999999)}';
                           });
                         },
@@ -304,19 +354,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           if (bytes.isEmpty) return;
                           if (bytes.length > 700000) {
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'La imagen es muy pesada. Elige una más ligera.',
-                                  ),
-                                ),
-                              );
+                              setModalState(() {
+                                modalError =
+                                    'La imagen es muy pesada. Elige una más ligera.';
+                              });
                             }
                             return;
                           }
                           setModalState(() {
                             tempBytes = bytes;
+                            tempUrl = null;
                             tempIsAi = false;
+                            modalError = null;
                           });
                         },
                         icon: const Icon(Icons.photo_library_outlined, size: 18),
@@ -343,7 +392,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 if (picked == null) return;
                                 final photo = await picked.readAsBytes();
                                 if (photo.isEmpty) return;
-                                setModalState(() => generatingAi = true);
+                                setModalState(() {
+                                  generatingAi = true;
+                                  modalError = null;
+                                });
                                 try {
                                   final avatar =
                                       await AiAvatarService.avatarFromPhoto(
@@ -354,13 +406,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   }
                                   setModalState(() {
                                     tempBytes = avatar;
+                                    tempUrl = null;
                                     tempIsAi = true;
+                                    modalError = null;
                                   });
                                 } catch (e) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('$e')),
-                                    );
+                                    setModalState(() => modalError = '$e');
                                   }
                                 } finally {
                                   if (context.mounted) {
@@ -399,14 +451,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       separatorBuilder: (_, __) => const SizedBox(width: 14),
                       itemBuilder: (context, index) {
                         final style = _styles[index];
-                        final selected = tempBytes == null && style == tempStyle;
+                        final selected = tempBytes == null &&
+                            tempUrl == null &&
+                            style == tempStyle;
                         final itemUrl =
                             _dicebearUrl(style, tempSeed, size: 120);
 
                         return GestureDetector(
                           onTap: () => setModalState(() {
                             tempBytes = null;
+                            tempUrl = null;
                             tempIsAi = false;
+                            modalError = null;
                             tempStyle = style;
                           }),
                           child: Column(
@@ -467,9 +523,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final messenger = ScaffoldMessenger.of(this.context);
                         Navigator.pop(modalContext);
                         if (tempBytes != null) {
-                          final encoded = base64Encode(tempBytes!);
                           setState(() {
                             _avatarBytes = tempBytes;
+                            _avatarUrl = null;
                             _avatarImageError = false;
                             _savingAvatar = true;
                           });
@@ -477,16 +533,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               FirebaseAuth.instance.currentUser?.uid ?? '';
                           if (uid.isNotEmpty) {
                             try {
-                              await FirebaseFirestore.instance
-                                  .collection('usuarios')
-                                  .doc(uid)
-                                  .set(
-                                {
-                                  'avatarType': tempIsAi ? 'ai' : 'photo',
-                                  'avatarBase64': encoded,
-                                },
-                                SetOptions(merge: true),
-                              );
+                              if (tempBytes!.length <= 700000) {
+                                final encoded = base64Encode(tempBytes!);
+                                await FirebaseFirestore.instance
+                                    .collection('usuarios')
+                                    .doc(uid)
+                                    .set(
+                                  {
+                                    'avatarType': tempIsAi ? 'ai' : 'photo',
+                                    'avatarBase64': encoded,
+                                    'avatarUrl': FieldValue.delete(),
+                                  },
+                                  SetOptions(merge: true),
+                                );
+                              } else {
+                                final uploadedUrl =
+                                    await DataService.uploadPhoto(
+                                  tempBytes!,
+                                  'avatares_ia',
+                                  filename:
+                                      'user_${uid}_${DateTime.now().millisecondsSinceEpoch}.png',
+                                );
+                                await FirebaseFirestore.instance
+                                    .collection('usuarios')
+                                    .doc(uid)
+                                    .set(
+                                  {
+                                    'avatarType': tempIsAi ? 'ai' : 'photo',
+                                    'avatarUrl': uploadedUrl,
+                                    'avatarBase64': FieldValue.delete(),
+                                  },
+                                  SetOptions(merge: true),
+                                );
+                                if (mounted) {
+                                  setState(() {
+                                    _avatarUrl = uploadedUrl;
+                                    _avatarBytes = null;
+                                  });
+                                }
+                              }
                             } catch (e) {
                               if (mounted) {
                                 messenger.showSnackBar(
@@ -500,7 +585,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             }
                           }
                           if (mounted) setState(() => _savingAvatar = false);
-                        } else {
+                        } else if (tempUrl == null || tempUrl!.isEmpty) {
                           _persistDicebearAvatar(tempStyle, tempSeed);
                         }
                       },
