@@ -1,4 +1,6 @@
 const MAX_IMAGE_BASE64_LENGTH = 7_000_000;
+const MAX_AVATAR_IMAGE_BYTES = 3_500_000;
+const AVATAR_MODEL = '@cf/black-forest-labs/flux-2-klein-9b';
 const DOG_LABELS = new Set([
   'chihuahua', 'japanese spaniel', 'maltese dog', 'pekinese', 'shih-tzu',
   'blenheim spaniel', 'papillon', 'toy terrier', 'rhodesian ridgeback',
@@ -97,6 +99,60 @@ export default {
       const imageBytes = Uint8Array.from(atob(imageBase64), (character) =>
         character.charCodeAt(0),
       );
+      if (imageBytes.length > MAX_AVATAR_IMAGE_BYTES) {
+        return json({ error: 'La foto para el avatar supera 3.5 MB.' }, 400);
+      }
+
+      if (input?.action === 'dogAvatar' || input?.action === 'profileAvatar') {
+        const form = new FormData();
+        const prompt = input.action === 'dogAvatar'
+          ? 'Transform image 0 into a charming, clean flat cartoon avatar of the '
+            + 'exact same dog. It must remain unmistakably the same real DOG, '
+            + 'never a person, humanoid, or another animal. Preserve its breed '
+            + 'appearance, coat colors, markings, ears, muzzle, and expression. '
+            + 'Show only this one dog, head and shoulders, centered, on a simple '
+            + 'soft pastel blue background. No people, no extra animals, no text, '
+            + 'no letters, no watermark. Make an illustrated avatar, not a '
+            + 'photorealistic copy.'
+          : 'Transform image 0 into a charming, clean flat cartoon avatar. Keep '
+            + 'the exact same main subject and preserve its identity and species '
+            + '(a dog must remain the same dog; a person must remain the same '
+            + 'person). Preserve distinctive face, fur or hair colors, markings, '
+            + 'and expression. Show only the main subject, head and shoulders, '
+            + 'centered, on a simple soft pastel blue background. No extra people '
+            + 'or animals, no text, no letters, no watermark.';
+        form.set(
+          'prompt',
+          prompt,
+        );
+        form.set('input_image_0', new Blob([imageBytes], { type: 'image/png' }), 'dog.png');
+        form.set('width', '512');
+        form.set('height', '512');
+        const serialized = new Response(form);
+        const generated = await env.AI.run(AVATAR_MODEL, {
+          multipart: {
+            body: serialized.body,
+            contentType: serialized.headers.get('content-type'),
+          },
+        });
+        const generatedBase64 = generated?.image;
+        if (typeof generatedBase64 !== 'string' || generatedBase64.length < 100) {
+          return json({ error: 'El modelo no devolvió un avatar válido.' }, 502);
+        }
+        const output = Uint8Array.from(atob(generatedBase64), (character) =>
+          character.charCodeAt(0),
+        );
+        return new Response(output, {
+          headers: {
+            'Content-Type': 'image/png',
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+
       const result = await env.AI.run('@cf/microsoft/resnet-50', {
         image: [...imageBytes],
       });
@@ -120,8 +176,16 @@ export default {
           ...prediction,
         }));
       return json({ breeds });
-    } catch (_) {
+    } catch (error) {
       console.error('Cloudflare Workers AI breed classification failed');
+      if (input?.action === 'dogAvatar' || input?.action === 'profileAvatar') {
+        console.error('Cloudflare Workers AI dog avatar generation failed', error?.message || '');
+        const detail = String(error?.message || '').toLowerCase();
+        if (detail.includes('quota') || detail.includes('limit') || detail.includes('429')) {
+          return json({ error: 'Se agotó la cuota gratuita diaria de generación. Inténtalo después del reinicio diario.' }, 429);
+        }
+        return json({ error: 'Cloudflare AI no pudo generar el avatar. Inténtalo de nuevo más tarde.' }, 502);
+      }
       return json({ error: 'No se pudo analizar la foto con Cloudflare Workers AI.' }, 502);
     }
   },

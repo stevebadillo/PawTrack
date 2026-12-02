@@ -50,7 +50,7 @@ class BreedPrediction {
 
 class Dog {
   final String id, name, sex, color, description, photoUrl;
-  final String aiAvatarUrl; // Avatar caricatura generado con IA (Pollinations)
+  final String aiAvatarUrl; // Avatar caricatura generado con IA
   final bool hasRedCollar;
   final DateTime createdAt;
   final String age; // Edad aproximada en años

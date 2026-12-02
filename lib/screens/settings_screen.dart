@@ -325,8 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
-                      // Sube una foto y la convierte en avatar con IA
-                      // (Pollinations, model=kontext).
+                      // Envía la foto al generador de avatares de Cloudflare AI.
                       FilledButton.tonalIcon(
                         onPressed: generatingAi
                             ? null
@@ -345,7 +344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   final avatar =
                                       await AiAvatarService.avatarFromPhoto(
                                           photo);
-                                  if (avatar.length > 700000) {
+                                  if (avatar.length > 3500000) {
                                     throw const AiAvatarException(
                                         'El avatar generado es muy pesado. Intenta de nuevo.');
                                   }

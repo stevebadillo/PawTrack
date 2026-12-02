@@ -40,7 +40,7 @@ class _AiAvatarCardState extends State<AiAvatarCard> {
 
     final fromPhoto = AiAvatarService.usesPhoto(dog);
     final subtitle = hasAvatar
-        ? 'Caricatura generada con Pollinations.AI'
+        ? 'Caricatura generada con Cloudflare AI'
         : fromPhoto
             ? 'Se generará a partir de la foto del perro.'
             : 'Se generará con sus rasgos (color, sexo, raza estimada).';
