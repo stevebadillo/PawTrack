@@ -27,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late String _seed;
   Uint8List? _avatarBytes;
   bool _savingAvatar = false;
+  bool _avatarImageError = false;
 
   String get _userKey {
     final authUid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -68,6 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }
 
         setState(() {
+          _avatarImageError = false;
           if (savedStyle != null && _styles.contains(savedStyle)) {
             _style = savedStyle;
           }
@@ -89,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _style = newStyle;
       _seed = newSeed;
       _avatarBytes = null;
+      _avatarImageError = false;
       _savingAvatar = true;
     });
 
@@ -149,6 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final encoded = base64Encode(bytes);
       setState(() {
         _avatarBytes = bytes;
+        _avatarImageError = false;
         _savingAvatar = true;
       });
 
@@ -466,6 +470,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           final encoded = base64Encode(tempBytes!);
                           setState(() {
                             _avatarBytes = tempBytes;
+                            _avatarImageError = false;
                             _savingAvatar = true;
                           });
                           final uid =
@@ -534,8 +539,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     CircleAvatar(
                       radius: 44,
                       backgroundColor: const Color(0xFF0F3E7D),
-                      backgroundImage: _currentAvatarImage(size: 160),
-                      onBackgroundImageError: (_, __) {},
+                      backgroundImage: _avatarImageError
+                          ? null
+                          : _currentAvatarImage(size: 160),
+                      onBackgroundImageError: _avatarImageError
+                          ? null
+                          : (_, __) {
+                              if (!mounted || _avatarImageError) return;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted && !_avatarImageError) {
+                                  setState(() => _avatarImageError = true);
+                                }
+                              });
+                            },
                       child: _savingAvatar
                           ? const SizedBox(
                               width: 22,
@@ -545,14 +561,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : Text(
-                              fallbackLetter,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                          : _avatarImageError
+                              ? Text(
+                                  fallbackLetter,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                )
+                              : null,
                     ),
                     Positioned(
                       right: -2,
