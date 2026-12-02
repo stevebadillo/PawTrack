@@ -52,7 +52,7 @@ class _PawBotScreenState extends State<PawBotScreen> {
     _messages.add(
       PawBotMessage(
         text:
-            '¡Hola, **$firstName**! Soy **PawBot** 🐾, tu asistente virtual de **Paw Track ESPOCH**.\n\n'
+            '¡Hola, $firstName! Soy PawBot 🐾, tu asistente virtual de Paw Track ESPOCH.\n\n'
             'Puedes preguntarme sobre los caninos del campus, próximas vacunaciones, historial médico, incidencias, cuidado canino o cómo usar la app.\n\n'
             'Escribe tu pregunta, toca una sugerencia o usa el micrófono.',
         isUser: false,
@@ -642,61 +642,36 @@ class _FormattedBotText extends StatelessWidget {
     required this.isError,
   });
 
+  static String _normalizeDisplayText(String raw) {
+    var out = raw.replaceAll('\r\n', '\n');
+    out = out.replaceAllMapped(
+      RegExp(r'^(\s*)[\*\-]\s+', multiLine: true),
+      (m) => '${m.group(1)}• ',
+    );
+    out = out.replaceAll(RegExp(r'^\s*#{1,6}\s+', multiLine: true), '');
+    out = out.replaceAll('**', '');
+    out = out.replaceAll('*', '');
+    out = out.replaceAll('`', '');
+    out = out.replaceAll(RegExp(r'[ \t]{2,}'), ' ');
+    return out.trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     final baseColor = isUser
         ? Colors.white
         : (isError ? const Color(0xFF991B1B) : const Color(0xFF1E293B));
 
-    final spans = <TextSpan>[];
-    final regex = RegExp(r'\*\*(.+?)\*\*|\*(.+?)\*|`(.+?)`');
-    int lastEnd = 0;
+    final cleanText = isUser ? text : _normalizeDisplayText(text);
 
-    for (final match in regex.allMatches(text)) {
-      if (match.start > lastEnd) {
-        spans.add(TextSpan(text: text.substring(lastEnd, match.start)));
-      }
-      if (match.group(1) != null) {
-        spans.add(
-          TextSpan(
-            text: match.group(1),
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-        );
-      } else if (match.group(2) != null) {
-        spans.add(
-          TextSpan(
-            text: match.group(2),
-            style: const TextStyle(fontStyle: FontStyle.italic),
-          ),
-        );
-      } else if (match.group(3) != null) {
-        spans.add(
-          TextSpan(
-            text: match.group(3),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: isUser ? const Color(0xFF93C5FD) : const Color(0xFF0D3B73),
-            ),
-          ),
-        );
-      }
-      lastEnd = match.end;
-    }
-
-    if (lastEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(lastEnd)));
-    }
-
-    return SelectableText.rich(
-      TextSpan(
-        style: TextStyle(
-          fontSize: 13.5,
-          height: 1.45,
-          color: baseColor,
-          fontWeight: FontWeight.w500,
-        ),
-        children: spans,
+    return SelectableText(
+      cleanText,
+      style: TextStyle(
+        fontSize: 13.5,
+        height: 1.48,
+        color: baseColor,
+        fontWeight: FontWeight.w500,
+        fontStyle: FontStyle.normal,
       ),
     );
   }
