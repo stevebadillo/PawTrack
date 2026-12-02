@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../models/models.dart';
@@ -27,9 +29,20 @@ class PawBotMessage {
 
 // ============================================================================
 // SERVICIO INTELIGENTE DE PAWBOT (PawBotService)
-// Consulta de manera controlada los datos reales de Paw Track (validando
-// autenticación y rol del usuario) y responde de forma directa, natural y
-// precisa únicamente a lo que el usuario pregunta.
+// Integrado con Firebase AI Logic (Gemini Developer API - Plan gratuito Spark)
+// sin claves privadas en el código fuente.
+//
+// Flujo de funcionamiento:
+// 1. Verifica la sesión activa en Firebase Auth y el rol del usuario.
+// 2. Recupera en tiempo real los datos autorizados de Firestore:
+//    - Catálogo de caninos ('canes'), incluyendo sus RAZAS ESTIMADAS ('breedAnalysis')
+//    - Vacunas y próximas dosis ('vacunas')
+//    - Historial médico y próximas citas ('registros_medicos')
+//    - Incidencias ('reportes', filtradas por rol)
+//    - Contactos de emergencia ('contactos')
+// 3. Envía la pregunta + el historial de conversación + el contexto real
+//    al modelo Gemini (gemini-2.5-flash) mediante Firebase AI Logic para
+//    responder de forma natural, inteligente y variada como un asistente IA.
 // ============================================================================
 class PawBotService {
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -37,13 +50,16 @@ class PawBotService {
   static final DateFormat _dateFmt = DateFormat('dd/MM/yyyy');
   static final DateFormat _dateTimeFmt = DateFormat('dd/MM/yyyy HH:mm');
 
-  // Clave opcional de Gemini inyectada por entorno (--dart-define=GEMINI_API_KEY=...)
-  // Cumple la restricción de seguridad de NO exponer claves privadas en el código fuente.
+  // Clave opcional por variable de entorno (--dart-define=GEMINI_API_KEY=...)
+  // solo como respaldo si se compila con clave externa (nunca fija en código).
   static const String _geminiEnvKey =
       String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
 
-  // Endpoint REST gratuito de IA generativa (sin clave privada en cliente)
-  static const String _freeAiEndpoint = 'https://text.pollinations.ai/openai';
+  // Modelos Gemini a probar en orden de prioridad en Firebase AI Logic
+  static const List<String> _geminiModels = [
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+  ];
 
   // --------------------------------------------------------------------------
   // PUNTO DE ENTRADA PRINCIPAL PARA PROCESAR UNA PREGUNTA DEL USUARIO
@@ -61,999 +77,342 @@ class PawBotService {
       );
     }
 
-    // Verificación obligatoria de identidad en Firebase Auth
+    // 1. Verificación obligatoria de identidad en Firebase Auth
     final currentUser = _auth.currentUser;
     if (currentUser == null || currentUser.uid != user.uid) {
       return PawBotMessage(
         text:
-            'Tu sesión no está activa o no pudo verificarse. Por favor vuelve a iniciar sesión para realizar consultas.',
+            'Tu sesión no está activa o no pudo verificarse. Por favor vuelve a iniciar sesión.',
         isUser: false,
         isError: true,
       );
     }
 
-    final qLower = _normalize(cleanQuestion);
+    // 2. Cargar en tiempo real los datos autorizados de Firestore (incluyendo razas)
+    final campusContext = await _buildAuthorizedCampusContext(user);
 
-    // Verificar si la pregunta está fuera del alcance de PawTrack / cuidado canino
-    if (_isOutOfScope(qLower)) {
-      return PawBotMessage(
-        text:
-            'Soy **PawBot**, el asistente de **Paw Track ESPOCH** 🐾. '
-            'Solo puedo responder preguntas sobre los caninos del campus, sus vacunas, historial médico, reportes de incidencias, cuidado animal y el uso de la aplicación.',
-        isUser: false,
-      );
-    }
+    // 3. Construir instrucciones del sistema para Gemini
+    final systemInstruction = _buildSystemInstruction(
+      user: user,
+      campusContext: campusContext,
+    );
 
-    try {
-      final intent = _detectIntent(qLower);
+    // 4. Preparar historial reciente (hasta 10 turnos) para memoria conversacional
+    final conversationTurns = <Content>[];
+    final validHistory = history
+        .where((m) => !m.isError && m.text.trim().isNotEmpty)
+        .toList();
+    // Omitir el mensaje inicial de bienvenida para no sesgar las respuestas
+    final turnsWithoutWelcome =
+        validHistory.length > 1 ? validHistory.sublist(1) : <PawBotMessage>[];
+    final recentTurns = turnsWithoutWelcome.length > 10
+        ? turnsWithoutWelcome.sublist(turnsWithoutWelcome.length - 10)
+        : turnsWithoutWelcome;
 
-      if (intent == _PawBotIntent.firestoreDogs ||
-          intent == _PawBotIntent.firestoreVaccines ||
-          intent == _PawBotIntent.firestoreMedical ||
-          intent == _PawBotIntent.firestoreReports ||
-          intent == _PawBotIntent.firestoreContacts) {
-        final firestoreResponse = await _executeFirestoreFunction(
-          intent: intent,
-          qLower: qLower,
-          originalQuestion: cleanQuestion,
-          user: user,
-        );
-        return PawBotMessage(
-          text: firestoreResponse,
-          isUser: false,
-        );
-      }
-
-      // Si el usuario menciona el nombre de algún perro registrado (por texto o voz),
-      // respondemos directamente sobre ese canino según lo que pregunte.
-      final matchedDog = await _findDogMentionedInQuestion(qLower);
-      if (matchedDog != null) {
-        if (_containsAny(qLower, ['vacuna', 'vacunas', 'vacunacion', 'dosis', 'refuerzo'])) {
-          return PawBotMessage(
-            text: await _consultarVacunasFirestore(qLower, preMatchedDog: matchedDog),
-            isUser: false,
-          );
-        }
-        if (_containsAny(qLower, ['medico', 'historial', 'tratamiento', 'diagnostico', 'cita'])) {
-          return PawBotMessage(
-            text: await _consultarHistorialMedicoFirestore(qLower, preMatchedDog: matchedDog),
-            isUser: false,
-          );
-        }
-        final specificAnswer = _answerSpecificDogAttribute(matchedDog, qLower);
-        if (specificAnswer != null) {
-          return PawBotMessage(text: specificAnswer, isUser: false);
-        }
-        final dogSummary = await _buildCompleteDogFicha(matchedDog);
-        return PawBotMessage(
-          text: dogSummary,
-          isUser: false,
-        );
-      }
-
-      // Consulta de orientación sobre cuidado canino o ayuda de PawTrack
-      final answer = await _answerGeneralOrAppQuestion(
-        cleanQuestion: cleanQuestion,
-        qLower: qLower,
-        user: user,
-        history: history,
-      );
-
-      return PawBotMessage(
-        text: answer,
-        isUser: false,
-      );
-    } catch (_) {
-      return PawBotMessage(
-        text:
-            'Ocurrió un inconveniente al consultar la información. Verifica tu conexión a internet e inténtalo nuevamente.',
-        isUser: false,
-        isError: true,
-      );
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  // DETECCIÓN DE INTENCIÓN (FUNCTION CALLING ROUTER)
-  // --------------------------------------------------------------------------
-  static _PawBotIntent _detectIntent(String q) {
-    // 0. Pregunta sobre el SIGNIFICADO del collar rojo (no consulta de lista de perros)
-    if (q.contains('collar rojo') &&
-        _containsAny(q, ['significa', 'que es', 'para que sirve', 'para que es', 'que indica', 'que tiene el collar']) &&
-        !_containsAny(q, ['cuales', 'quienes', 'que perros', 'que caninos', 'cuantos'])) {
-      return _PawBotIntent.generalCare;
-    }
-
-    // 1. Consultas sobre vacunas
-    if (_containsAny(q, [
-      'vacuna',
-      'vacunas',
-      'vacunacion',
-      'vacunarse',
-      'dosis',
-      'refuerzo',
-      'rabia',
-      'parvovirus',
-      'moquillo',
-      'sextuple',
-      'polivalente',
-      'desparasitacion',
-      'carnet',
-    ])) {
-      if (_containsAny(q, ['como registro', 'como registrar', 'donde registro', 'pasos para'])) {
-        return _PawBotIntent.appHelp;
-      }
-      if (_containsAny(q, ['que vacunas necesita un cachorro', 'calendario general', 'cada cuanto se vacuna un perro']) &&
-          !_containsAny(q, ['registrad', 'campus', 'tiene', 'perros de', 'pendiente', 'proxim'])) {
-        return _PawBotIntent.generalCare;
-      }
-      return _PawBotIntent.firestoreVaccines;
-    }
-
-    // 2. Consultas sobre historial médico y citas
-    if (_containsAny(q, [
-      'historial medico',
-      'registro medico',
-      'registros medicos',
-      'consulta medica',
-      'atencion veterinaria',
-      'atenciones',
-      'diagnostico',
-      'tratamiento',
-      'proxima cita',
-      'proxima visita',
-      'cita medica',
-      'ultimo registro medico',
-      'ultima atencion',
-      'ficha medica',
-      'operado',
-      'cirugia',
-    ])) {
-      if (_containsAny(q, ['como registrar', 'como consulto', 'donde veo'])) {
-        return _PawBotIntent.appHelp;
-      }
-      return _PawBotIntent.firestoreMedical;
-    }
-
-    // 3. Consultas sobre incidencias / reportes
-    if (_containsAny(q, [
-      'incidencia',
-      'incidencias',
-      'reporte',
-      'reportes',
-      'pendiente',
-      'pendientes',
-      'en revision',
-      'resuelto',
-      'resueltos',
-      'reportado',
-      'reportados',
-      'ultimos reportes',
-      'reportes de hoy',
-    ])) {
-      if (_containsAny(q, [
-        'como puedo reportar',
-        'como reportar',
-        'como hago un reporte',
-        'como crear un reporte',
-        'como envio un reporte',
-        'pasos para reportar',
-      ])) {
-        return _PawBotIntent.appHelp;
-      }
-      return _PawBotIntent.firestoreReports;
-    }
-
-    // 4. Consultas sobre contactos de emergencia
-    if (_containsAny(q, [
-      'contacto',
-      'contactos',
-      'telefono',
-      'llamar',
-      'emergencia',
-      'seguridad universitaria',
-      'clinica veterinaria',
-      'bienestar estudiantil',
-      'numero de',
-    ])) {
-      return _PawBotIntent.firestoreContacts;
-    }
-
-    // 5. Consultas sobre los caninos registrados en el campus
-    final mentionsDogs = _containsAny(q, [
-      'canino',
-      'caninos',
-      'perro',
-      'perros',
-      'perrito',
-      'perritos',
-      'can',
-      'canes',
-    ]);
-    final asksCatalogOrCount = _containsAny(q, [
-      'cuanto',
-      'cuantos',
-      'registrad',
-      'lista',
-      'cuales',
-      'que perros',
-      'que caninos',
-      'hay en',
-      'campus',
-      'espoch',
-      'catalogo',
-      'todos los',
-      'mostrar',
-      'dime los',
-      'ver los',
-      'collar rojo',
-      'esterilizad',
-      'alergia',
-      'edad',
-      'nombres',
-      'informacion',
-    ]);
-    if ((mentionsDogs && asksCatalogOrCount) ||
-        _containsAny(q, [
-          'cuantos caninos',
-          'cuantos perros',
-          'caninos registrados',
-          'perros registrados',
-          'collar rojo',
-        ])) {
-      return _PawBotIntent.firestoreDogs;
-    }
-
-    // 6. Ayuda sobre el funcionamiento de la app Paw Track
-    if (_containsAny(q, [
-      'como funciona paw',
-      'como usar',
-      'como puedo',
-      'donde puedo',
-      'para que sirve paw',
-      'que es pawtrack',
-      'que es paw track',
-      'navegar',
-      'menu',
-      'pestana',
-      'registrar un canino',
-      'registrar un perro',
-      'notificaciones',
-      'mapa',
-    ])) {
-      return _PawBotIntent.appHelp;
-    }
-
-    return _PawBotIntent.generalCare;
-  }
-
-  // --------------------------------------------------------------------------
-  // EJECUCIÓN DE FUNCIONES CONTROLADAS SOBRE FIRESTORE
-  // --------------------------------------------------------------------------
-  static Future<String> _executeFirestoreFunction({
-    required _PawBotIntent intent,
-    required String qLower,
-    required String originalQuestion,
-    required AppUser user,
-  }) async {
-    switch (intent) {
-      case _PawBotIntent.firestoreDogs:
-        return _consultarCaninosFirestore(qLower);
-      case _PawBotIntent.firestoreVaccines:
-        return _consultarVacunasFirestore(qLower);
-      case _PawBotIntent.firestoreMedical:
-        return _consultarHistorialMedicoFirestore(qLower);
-      case _PawBotIntent.firestoreReports:
-        return _consultarIncidenciasFirestore(qLower, user: user);
-      case _PawBotIntent.firestoreContacts:
-        return _consultarContactosFirestore();
-      default:
-        return _consultarCaninosFirestore(qLower);
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  // FUNCIÓN A: CONSULTA DE INFORMACIÓN DE LOS CANINOS ('canes')
-  // Responde de forma directa exactamente a lo que el usuario preguntó.
-  // --------------------------------------------------------------------------
-  static Future<String> _consultarCaninosFirestore(String qLower) async {
-    final snap =
-        await _db.collection(DataService.dogCollection).orderBy('name').get();
-    if (snap.docs.isEmpty) {
-      return 'Actualmente no hay caninos registrados en Paw Track.';
-    }
-
-    final dogs = snap.docs.map(Dog.fromDoc).toList();
-
-    // 1. Si pregunta por un canino específico
-    for (final d in dogs) {
-      if (_matchesDogName(qLower, d.name)) {
-        final specific = _answerSpecificDogAttribute(d, qLower);
-        return specific ?? _formatSingleDogInfo(d);
+    for (final msg in recentTurns) {
+      if (msg.isUser) {
+        conversationTurns.add(Content.text(msg.text));
+      } else {
+        conversationTurns.add(Content.model([TextPart(msg.text)]));
       }
     }
+    conversationTurns.add(Content.text(cleanQuestion));
 
-    // 2. Si pregunta qué caninos tienen collar rojo
-    if (qLower.contains('collar rojo')) {
-      final redCollarDogs = dogs.where((d) => d.hasRedCollar).toList();
-      if (redCollarDogs.isEmpty) {
-        return 'Por el momento ninguno de los **${dogs.length}** caninos registrados tiene collar rojo asignado.';
-      }
-      if (redCollarDogs.length == 1) {
-        final d = redCollarDogs.first;
-        return 'El único canino registrado con collar rojo es **${d.name}** (${d.sex}, ${d.color}, ${d.age} años).';
-      }
-      final list = redCollarDogs
-          .map((d) => '• **${d.name}** (${d.sex}, ${d.color}, ${d.age} años)')
-          .join('\n');
-      return 'Los caninos que tienen collar rojo son **${redCollarDogs.length}**:\n\n$list';
-    }
-
-    // 3. Si pregunta qué caninos están esterilizados
-    if (qLower.contains('esterilizad')) {
-      final sterilized = dogs.where((d) => d.isSterilized).toList();
-      if (sterilized.isEmpty) {
-        return 'Actualmente ninguno de los caninos registrados figura como esterilizado.';
-      }
-      final names = sterilized.map((d) => '**${d.name}**').join(', ');
-      return 'Hay **${sterilized.length} de ${dogs.length}** canino(s) esterilizados: $names.';
-    }
-
-    // 4. Si pregunta únicamente cuántos caninos están registrados
-    final asksCountOnly = _containsAny(qLower, ['cuantos', 'cuanto', 'cantidad', 'numero de']) &&
-        !_containsAny(qLower, ['lista', 'caracteristicas', 'detalle', 'rasgos', 'informacion']);
-    if (asksCountOnly) {
-      final names = dogs.map((d) => '**${d.name}**').join(', ');
-      final label = dogs.length == 1 ? 'canino registrado' : 'caninos registrados';
-      return 'Actualmente hay **${dogs.length} $label**: $names.';
-    }
-
-    // 5. Listado general de caninos registrados
-    final buffer = StringBuffer();
-    final label = dogs.length == 1 ? 'canino registrado' : 'caninos registrados';
-    buffer.writeln('Actualmente hay **${dogs.length} $label** en el campus:\n');
-
-    for (final d in dogs) {
-      final collar = d.hasRedCollar ? ' · Con collar rojo' : '';
-      final esteril = d.isSterilized ? 'Esterilizado/a' : 'No esterilizado/a';
-      buffer.writeln(
-          '• **${d.name}** — ${d.sex}, ${d.color}, ${d.age} año(s) ($esteril$collar)');
-      if (d.description.isNotEmpty) {
-        buffer.writeln('  *${d.description}*');
-      }
-    }
-
-    return buffer.toString().trim();
-  }
-
-  static String? _answerSpecificDogAttribute(Dog d, String qLower) {
-    if (_containsAny(qLower, ['edad', 'anos tiene', 'cuantos anos'])) {
-      return '**${d.name}** tiene aproximadamente **${d.age} año(s)**.';
-    }
-    if (_containsAny(qLower, ['alergia', 'alergias'])) {
-      return 'Alergias registradas de **${d.name}**: **${d.allergies}**.';
-    }
-    if (_containsAny(qLower, ['esterilizad'])) {
-      return d.isSterilized
-          ? 'Sí, **${d.name}** está registrado/a como **esterilizado/a**.'
-          : 'No, **${d.name}** figura como **no esterilizado/a**.';
-    }
-    if (_containsAny(qLower, ['color', 'pelaje'])) {
-      return '**${d.name}** es de color **${d.color.isNotEmpty ? d.color : "no especificado"}**.';
-    }
-    if (_containsAny(qLower, ['collar rojo'])) {
-      return d.hasRedCollar
-          ? 'Sí, **${d.name}** cuenta con **collar rojo identificativo**.'
-          : 'No, **${d.name}** no tiene collar rojo registrado.';
-    }
-    return null;
-  }
-
-  static String _formatSingleDogInfo(Dog d) {
-    final collar = d.hasRedCollar ? 'Sí' : 'No';
-    final esteril = d.isSterilized ? 'Sí' : 'No';
-    return '🐾 **${d.name}**\n\n'
-        '• **Sexo:** ${d.sex}\n'
-        '• **Edad aproximada:** ${d.age} año(s)\n'
-        '• **Color:** ${d.color}\n'
-        '• **Collar rojo:** $collar\n'
-        '• **Esterilizado/a:** $esteril\n'
-        '• **Alergias:** ${d.allergies}'
-        '${d.description.isNotEmpty ? '\n• **Descripción:** ${d.description}' : ''}';
-  }
-
-  // --------------------------------------------------------------------------
-  // FUNCIÓN B: CONSULTA DE VACUNACIÓN ('canes/{dogId}/vacunas')
-  // Si preguntan quién está próximo a vacunación, responde directo con el
-  // nombre del canino, la vacuna y la fecha más cercana.
-  // --------------------------------------------------------------------------
-  static Future<String> _consultarVacunasFirestore(
-    String qLower, {
-    Dog? preMatchedDog,
-  }) async {
-    final dogsSnap =
-        await _db.collection(DataService.dogCollection).orderBy('name').get();
-    if (dogsSnap.docs.isEmpty) {
-      return 'No hay caninos registrados para consultar información de vacunación.';
-    }
-
-    final dogs = dogsSnap.docs.map(Dog.fromDoc).toList();
-    Dog? targetDog = preMatchedDog;
-    if (targetDog == null) {
-      for (final d in dogs) {
-        if (_matchesDogName(qLower, d.name)) {
-          targetDog = d;
-          break;
-        }
-      }
-    }
-
-    final now = DateTime.now();
-    final startOfToday = DateTime(now.year, now.month, now.day);
-
-    final bool asksNextOrUpcoming = _containsAny(qLower, [
-      'proxim',
-      'pronto',
-      'siguiente',
-      'toca',
-      'cuando le toca',
-      'cual canino esta',
-      'que canino esta',
-      'que perro esta',
-      'quien esta',
-      'quien sigue',
-      'pendiente',
-      'pendientes',
-      'vencid',
-    ]);
-
-    // 1. Consulta sobre un canino específico
-    if (targetDog != null) {
-      final vacSnap = await _db
-          .collection(
-              '${DataService.dogCollection}/${targetDog.id}/${DataService.vaccineCollection}')
-          .orderBy('appliedAt', descending: true)
-          .get();
-
-      if (vacSnap.docs.isEmpty) {
-        return '**${targetDog.name}** aún no tiene vacunas registradas.';
-      }
-
-      final vaccines = vacSnap.docs.map(Vaccine.fromDoc).toList();
-
-      // Si pregunta específicamente por la próxima vacuna de ese perro
-      if (asksNextOrUpcoming) {
-        final upcoming = vaccines
-            .where((v) => v.nextDate != null && !v.nextDate!.isBefore(startOfToday))
-            .toList()
-          ..sort((a, b) => a.nextDate!.compareTo(b.nextDate!));
-
-        if (upcoming.isNotEmpty) {
-          final next = upcoming.first;
-          final buffer = StringBuffer(
-            'La próxima vacunación de **${targetDog.name}** es de **${next.name}** el **${_dateFmt.format(next.nextDate!)}**.',
-          );
-          if (upcoming.length > 1) {
-            buffer.writeln('\n\nOtras dosis programadas:');
-            for (final v in upcoming.skip(1)) {
-              buffer.writeln('• **${v.name}** el **${_dateFmt.format(v.nextDate!)}**');
-            }
-          }
-          return buffer.toString().trim();
-        }
-
-        final overdue = vaccines
-            .where((v) => v.nextDate != null && v.nextDate!.isBefore(startOfToday))
-            .toList()
-          ..sort((a, b) => a.nextDate!.compareTo(b.nextDate!));
-        if (overdue.isNotEmpty) {
-          final v = overdue.first;
-          return '**${targetDog.name}** tiene pendiente su refuerzo de **${v.name}** desde el **${_dateFmt.format(v.nextDate!)}**.';
-        }
-
-        return '**${targetDog.name}** no tiene ninguna próxima fecha de vacunación programada.';
-      }
-
-      // Historial de vacunas de ese canino
-      final buffer = StringBuffer();
-      buffer.writeln('💉 **Vacunas de ${targetDog.name}:**\n');
-      for (final v in vaccines) {
-        final appliedStr = _dateFmt.format(v.appliedAt);
-        final nextStr = v.nextDate != null
-            ? ' · Próxima dosis: **${_dateFmt.format(v.nextDate!)}**'
-            : '';
-        buffer.writeln('• **${v.name}** — Aplicada el $appliedStr$nextStr');
-        if (v.notes.isNotEmpty) {
-          buffer.writeln('  *${v.notes}*');
-        }
-      }
-      return buffer.toString().trim();
-    }
-
-    // 2. Consulta general de TODOS los caninos
-    final List<({String dogName, Vaccine vaccine})> upcomingList = [];
-    final List<({String dogName, Vaccine vaccine})> overdueList = [];
-    final List<String> allVaccinesLines = [];
-
-    for (final d in dogs) {
-      final vacSnap = await _db
-          .collection(
-              '${DataService.dogCollection}/${d.id}/${DataService.vaccineCollection}')
-          .orderBy('appliedAt', descending: true)
-          .get();
-      if (vacSnap.docs.isEmpty) continue;
-
-      final vacs = vacSnap.docs.map(Vaccine.fromDoc).toList();
-      final resumen = vacs.map((v) {
-        final next = v.nextDate != null
-            ? ' (próxima: ${_dateFmt.format(v.nextDate!)})'
-            : '';
-        return '${v.name} — ${_dateFmt.format(v.appliedAt)}$next';
-      }).join(', ');
-      allVaccinesLines.add('• **${d.name}:** $resumen');
-
-      for (final v in vacs) {
-        if (v.nextDate != null) {
-          if (v.nextDate!.isBefore(startOfToday)) {
-            overdueList.add((dogName: d.name, vaccine: v));
-          } else {
-            upcomingList.add((dogName: d.name, vaccine: v));
-          }
-        }
-      }
-    }
-
-    upcomingList.sort((a, b) => a.vaccine.nextDate!.compareTo(b.vaccine.nextDate!));
-    overdueList.sort((a, b) => a.vaccine.nextDate!.compareTo(b.vaccine.nextDate!));
-
-    // Si pregunta específicamente: "¿Cuál canino está próximo a vacunación?"
-    if (asksNextOrUpcoming) {
-      if (upcomingList.isNotEmpty) {
-        final next = upcomingList.first;
-        final daysLeft = next.vaccine.nextDate!.difference(startOfToday).inDays;
-        final whenText = daysLeft == 0
-            ? ' (**hoy**)'
-            : (daysLeft == 1 ? ' (**mañana**)' : '');
-
-        final buffer = StringBuffer(
-          '💉 El próximo canino en vacunarse es **${next.dogName}** con la vacuna de **${next.vaccine.name}** el **${_dateFmt.format(next.vaccine.nextDate!)}**$whenText.',
+    // 5. Llamar a Firebase AI Logic (Gemini Developer API - sin clave en código)
+    String? lastError;
+    for (final modelName in _geminiModels) {
+      try {
+        final model = FirebaseAI.googleAI(auth: _auth).generativeModel(
+          model: modelName,
+          systemInstruction: Content.system(systemInstruction),
+          generationConfig: GenerationConfig(
+            temperature: 0.65,
+            maxOutputTokens: 700,
+          ),
         );
 
-        if (upcomingList.length > 1) {
-          buffer.writeln('\n\nLas siguientes vacunaciones programadas son:');
-          for (final item in upcomingList.skip(1).take(5)) {
-            buffer.writeln(
-                '• **${item.dogName}** — ${item.vaccine.name} el **${_dateFmt.format(item.vaccine.nextDate!)}**');
-          }
+        final response = await model
+            .generateContent(conversationTurns)
+            .timeout(const Duration(seconds: 25));
+
+        final replyText = response.text?.trim();
+        if (replyText != null && replyText.isNotEmpty) {
+          return PawBotMessage(text: replyText, isUser: false);
         }
-
-        if (overdueList.isNotEmpty && _containsAny(qLower, ['pendiente', 'pendientes', 'vencid'])) {
-          buffer.writeln('\nAdemás, tienen refuerzos vencidos:');
-          for (final item in overdueList.take(5)) {
-            buffer.writeln(
-                '• **${item.dogName}** — ${item.vaccine.name} (desde el ${_dateFmt.format(item.vaccine.nextDate!)})');
-          }
-        }
-
-        return buffer.toString().trim();
-      }
-
-      if (overdueList.isNotEmpty) {
-        final first = overdueList.first;
-        final buffer = StringBuffer(
-          'No hay vacunaciones programadas a futuro, pero **${first.dogName}** tiene pendiente su refuerzo de **${first.vaccine.name}** desde el **${_dateFmt.format(first.vaccine.nextDate!)}**.',
-        );
-        if (overdueList.length > 1) {
-          buffer.writeln('\n\nOtros refuerzos pendientes:');
-          for (final item in overdueList.skip(1).take(5)) {
-            buffer.writeln(
-                '• **${item.dogName}** — ${item.vaccine.name} (desde el ${_dateFmt.format(item.vaccine.nextDate!)})');
-          }
-        }
-        return buffer.toString().trim();
-      }
-
-      return 'Actualmente no hay ningún canino con una próxima fecha de vacunación programada.';
-    }
-
-    // Si pregunta en general qué vacunas están registradas
-    if (allVaccinesLines.isEmpty) {
-      return 'Todavía no hay vacunas registradas para los caninos del campus.';
-    }
-
-    return '💉 **Vacunas registradas:**\n\n${allVaccinesLines.join('\n')}';
-  }
-
-  // --------------------------------------------------------------------------
-  // FUNCIÓN C: CONSULTA DEL HISTORIAL MÉDICO ('canes/{dogId}/registros_medicos')
-  // --------------------------------------------------------------------------
-  static Future<String> _consultarHistorialMedicoFirestore(
-    String qLower, {
-    Dog? preMatchedDog,
-  }) async {
-    final dogsSnap =
-        await _db.collection(DataService.dogCollection).orderBy('name').get();
-    if (dogsSnap.docs.isEmpty) {
-      return 'No hay caninos registrados para consultar su historial médico.';
-    }
-
-    final dogs = dogsSnap.docs.map(Dog.fromDoc).toList();
-    Dog? targetDog = preMatchedDog;
-    if (targetDog == null) {
-      for (final d in dogs) {
-        if (_matchesDogName(qLower, d.name)) {
-          targetDog = d;
-          break;
-        }
+      } catch (e) {
+        lastError = e.toString();
+        debugPrint('PawBot FirebaseAI ($modelName) error: $e');
       }
     }
 
-    final bool asksNextVisit = _containsAny(qLower, ['proxima cita', 'proxima visita', 'cita medica']);
-
-    if (targetDog != null) {
-      final medSnap = await _db
-          .collection(
-              '${DataService.dogCollection}/${targetDog.id}/${DataService.medicalCollection}')
-          .orderBy('date', descending: true)
-          .get();
-
-      if (medSnap.docs.isEmpty) {
-        return '**${targetDog.name}** no tiene registros médicos todavía.';
-      }
-
-      final entries = medSnap.docs.map(MedicalEntry.fromDoc).toList();
-
-      if (asksNextVisit) {
-        final now = DateTime.now();
-        final nextVisits = entries
-            .where((e) => e.nextVisit != null && !e.nextVisit!.isBefore(now))
-            .toList()
-          ..sort((a, b) => a.nextVisit!.compareTo(b.nextVisit!));
-        if (nextVisits.isEmpty) {
-          return '**${targetDog.name}** no tiene una próxima cita médica programada.';
-        }
-        final next = nextVisits.first;
-        return 'La próxima cita médica de **${targetDog.name}** es el **${_dateTimeFmt.format(next.nextVisit!)}** (*${next.title}*).';
-      }
-
-      final buffer = StringBuffer();
-      buffer.writeln('🩺 **Historial médico de ${targetDog.name}:**\n');
-      for (final e in entries) {
-        buffer.writeln('• **${e.title}** (${_dateFmt.format(e.date)})');
-        if (e.vetOrClinic != null && e.vetOrClinic!.isNotEmpty) {
-          buffer.writeln('  Veterinario/Clínica: ${e.vetOrClinic}');
-        }
-        if (e.diagnosis != null && e.diagnosis!.isNotEmpty) {
-          buffer.writeln('  Diagnóstico: ${e.diagnosis}');
-        }
-        if (e.treatment != null && e.treatment!.isNotEmpty) {
-          buffer.writeln('  Tratamiento: ${e.treatment}');
-        }
-        if (e.description.isNotEmpty) {
-          buffer.writeln('  Observaciones: *${e.description}*');
-        }
-        if (e.nextVisit != null) {
-          buffer.writeln('  Próxima cita: **${_dateTimeFmt.format(e.nextVisit!)}**');
-        }
-      }
-      return buffer.toString().trim();
-    }
-
-    // Consulta general sobre todos los caninos
-    final List<({String dogName, MedicalEntry entry})> upcomingVisits = [];
-    final List<String> lines = [];
-
-    for (final d in dogs) {
-      final medSnap = await _db
-          .collection(
-              '${DataService.dogCollection}/${d.id}/${DataService.medicalCollection}')
-          .orderBy('date', descending: true)
-          .get();
-      if (medSnap.docs.isEmpty) continue;
-
-      final entries = medSnap.docs.map(MedicalEntry.fromDoc).toList();
-      final latest = entries.first;
-      final diag = (latest.diagnosis != null && latest.diagnosis!.isNotEmpty)
-          ? ' · Diagnóstico: ${latest.diagnosis}'
-          : '';
-      final treat = (latest.treatment != null && latest.treatment!.isNotEmpty)
-          ? ' · Tratamiento: ${latest.treatment}'
-          : '';
-      lines.add(
-          '• **${d.name}** — Última atención: *${latest.title}* el ${_dateFmt.format(latest.date)}$diag$treat');
-
-      final now = DateTime.now();
-      for (final e in entries) {
-        if (e.nextVisit != null && !e.nextVisit!.isBefore(now)) {
-          upcomingVisits.add((dogName: d.name, entry: e));
-        }
-      }
-    }
-
-    if (asksNextVisit) {
-      if (upcomingVisits.isEmpty) {
-        return 'No hay próximas citas médicas programadas por el momento.';
-      }
-      upcomingVisits.sort((a, b) => a.entry.nextVisit!.compareTo(b.entry.nextVisit!));
-      final first = upcomingVisits.first;
-      final buffer = StringBuffer(
-        '🩺 La próxima cita médica es para **${first.dogName}** (*${first.entry.title}*) el **${_dateTimeFmt.format(first.entry.nextVisit!)}**.',
-      );
-      if (upcomingVisits.length > 1) {
-        buffer.writeln('\n\nOtras citas próximas:');
-        for (final item in upcomingVisits.skip(1).take(4)) {
-          buffer.writeln(
-              '• **${item.dogName}** — ${item.entry.title} el **${_dateTimeFmt.format(item.entry.nextVisit!)}**');
-        }
-      }
-      return buffer.toString().trim();
-    }
-
-    if (lines.isEmpty) {
-      return 'Todavía no existen registros médicos almacenados para los caninos.';
-    }
-
-    return '🩺 **Últimos registros médicos:**\n\n${lines.join('\n')}';
-  }
-
-  // --------------------------------------------------------------------------
-  // FUNCIÓN D: CONSULTA DE INCIDENCIAS ('reportes') CON CONTROL DE PERMISOS
-  // --------------------------------------------------------------------------
-  static Future<String> _consultarIncidenciasFirestore(
-    String qLower, {
-    required AppUser user,
-  }) async {
-    Query query = _db.collection(DataService.reportCollection);
-    if (!user.isStaff) {
-      query = query.where('reporterId', isEqualTo: user.uid);
-    }
-
-    final snap = await query.get();
-    if (snap.docs.isEmpty) {
-      return user.isStaff
-          ? 'Actualmente no hay incidencias registradas en el campus.'
-          : 'No tienes reportes de incidencias registrados todavía.';
-    }
-
-    final reports = snap.docs.map(Report.fromDoc).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-    final bool onlyPending =
-        qLower.contains('pendiente') || qLower.contains('sin atender');
-    final bool onlyInReview =
-        qLower.contains('en revision') || qLower.contains('en atencion');
-    final bool onlyResolved =
-        qLower.contains('resuelto') || qLower.contains('atendido');
-
-    List<Report> filtered = reports;
-    String heading = user.isStaff
-        ? 'Incidencias registradas'
-        : 'Tus reportes de incidencias';
-
-    if (onlyPending) {
-      filtered = reports.where((r) => r.status == 'pendiente').toList();
-      heading = user.isStaff
-          ? 'Incidencias pendientes'
-          : 'Tus incidencias pendientes';
-    } else if (onlyInReview) {
-      filtered = reports
-          .where((r) => r.status == 'en_revision' || r.status == 'en_atencion')
-          .toList();
-      heading = 'Incidencias en revisión';
-    } else if (onlyResolved) {
-      filtered = reports.where((r) => r.status == 'resuelto').toList();
-      heading = 'Incidencias resueltas';
-    }
-
-    if (qLower.contains('hoy')) {
-      final now = DateTime.now();
-      final startOfToday = DateTime(now.year, now.month, now.day);
-      filtered =
-          filtered.where((r) => !r.createdAt.isBefore(startOfToday)).toList();
-      heading = '$heading de hoy';
-    }
-
-    if (filtered.isEmpty) {
-      if (onlyPending) {
-        return user.isStaff
-            ? 'No hay incidencias pendientes de atención en este momento.'
-            : 'No tienes incidencias pendientes en este momento.';
-      }
-      if (onlyInReview) {
-        return 'No hay incidencias en revisión actualmente.';
-      }
-      if (onlyResolved) {
-        return 'No hay incidencias resueltas registradas.';
-      }
-      return 'No se encontraron incidencias para esa consulta.';
-    }
-
-    final buffer = StringBuffer();
-    buffer.writeln('**$heading (${filtered.length}):**\n');
-
-    for (final r in filtered.take(6)) {
-      final dogLabel = r.unidentified
-          ? 'Canino sin identificar'
-          : (r.dogName ?? 'Canino');
-      final statusReadable = switch (r.status) {
-        'en_revision' || 'en_atencion' => '🟠 En revisión',
-        'resuelto' => '🟢 Resuelto',
-        _ => '🔴 Pendiente',
-      };
-      buffer.writeln(
-          '• **$dogLabel** — $statusReadable (${_dateTimeFmt.format(r.createdAt)})\n'
-          '  "${r.description}"');
-      if (r.staffNote.isNotEmpty) {
-        buffer.writeln('  Nota: *${r.staffNote}*');
-      }
-    }
-
-    if (filtered.length > 6) {
-      buffer.writeln('\n*(Mostrando las 6 más recientes de ${filtered.length}).*');
-    }
-
-    return buffer.toString().trim();
-  }
-
-  // --------------------------------------------------------------------------
-  // FUNCIÓN E: CONSULTA DE CONTACTOS DE EMERGENCIA ('contactos')
-  // --------------------------------------------------------------------------
-  static Future<String> _consultarContactosFirestore() async {
-    final contacts = await DataService.contacts().first;
-    final buffer = StringBuffer();
-    buffer.writeln('📞 **Contactos de emergencia ESPOCH:**\n');
-    for (final c in contacts) {
-      buffer.writeln('• **${c.name}** — `${c.phone}`'
-          '${c.email.isNotEmpty ? ' · ${c.email}' : ''}\n'
-          '  *${c.description}*');
-    }
-    return buffer.toString().trim();
-  }
-
-  // --------------------------------------------------------------------------
-  // BÚSQUEDA DE UN CANINO ESPECÍFICO MENCIONADO EN LA PREGUNTA (TEXTO O VOZ)
-  // --------------------------------------------------------------------------
-  static Future<Dog?> _findDogMentionedInQuestion(String qLower) async {
-    final snap = await _db.collection(DataService.dogCollection).get();
-    for (final doc in snap.docs) {
-      final d = Dog.fromDoc(doc);
-      if (_matchesDogName(qLower, d.name)) {
-        return d;
-      }
-    }
-    return null;
-  }
-
-  static bool _matchesDogName(String qLower, String rawDogName) {
-    final nameNorm = _normalize(rawDogName.trim());
-    if (nameNorm.isEmpty) return false;
-    if (qLower.contains(nameNorm)) return true;
-    final dogPhonetic = _phoneticKey(nameNorm);
-    final qPhonetic = _phoneticKey(qLower);
-    return dogPhonetic.length >= 3 && qPhonetic.contains(dogPhonetic);
-  }
-
-  static String _phoneticKey(String s) {
-    return s
-        .replaceAll('taylor', 'teilor')
-        .replaceAll('rocky', 'roki')
-        .replaceAll('roqui', 'roki')
-        .replaceAll('kurt', 'curt')
-        .replaceAll('max', 'mas')
-        .replaceAll('y', 'i')
-        .replaceAll('k', 'c')
-        .replaceAll('qu', 'c')
-        .replaceAll('ll', 'y')
-        .replaceAll('v', 'b')
-        .replaceAll('z', 's');
-  }
-
-  static Future<String> _buildCompleteDogFicha(Dog d) async {
-    final buffer = StringBuffer();
-    buffer.writeln(_formatSingleDogInfo(d));
-
-    final vacSnap = await _db
-        .collection(
-            '${DataService.dogCollection}/${d.id}/${DataService.vaccineCollection}')
-        .orderBy('appliedAt', descending: true)
-        .get();
-    if (vacSnap.docs.isEmpty) {
-      buffer.writeln('\n💉 **Vacunas:** Sin vacunas registradas.');
-    } else {
-      final vacs = vacSnap.docs.map(Vaccine.fromDoc).toList();
-      buffer.writeln('\n💉 **Vacunas:**');
-      for (final v in vacs) {
-        final next = v.nextDate != null
-            ? ' · Próxima: **${_dateFmt.format(v.nextDate!)}**'
-            : '';
-        buffer.writeln('• ${v.name} (${_dateFmt.format(v.appliedAt)}$next)');
-      }
-    }
-
-    final medSnap = await _db
-        .collection(
-            '${DataService.dogCollection}/${d.id}/${DataService.medicalCollection}')
-        .orderBy('date', descending: true)
-        .get();
-    if (medSnap.docs.isEmpty) {
-      buffer.writeln('\n🩺 **Historial médico:** Sin atenciones registradas.');
-    } else {
-      final entries = medSnap.docs.map(MedicalEntry.fromDoc).toList();
-      buffer.writeln('\n🩺 **Historial médico:**');
-      for (final m in entries.take(3)) {
-        buffer.writeln('• ${m.title} (${_dateFmt.format(m.date)}): ${m.description}');
-      }
-    }
-
-    return buffer.toString().trim();
-  }
-
-  // --------------------------------------------------------------------------
-  // RESPUESTAS DE ORIENTACIÓN GENERAL (CUIDADO CANINO) Y AYUDA DE PAW TRACK
-  // --------------------------------------------------------------------------
-  static Future<String> _answerGeneralOrAppQuestion({
-    required String cleanQuestion,
-    required String qLower,
-    required AppUser user,
-    required List<PawBotMessage> history,
-  }) async {
-    // 1. Pregunta sobre el significado del collar rojo -> respuesta directa sin datos extra
-    if (qLower.contains('collar rojo')) {
-      return '🔴 El **collar rojo** es un **identificativo** que llevan los caninos del campus y contiene:\n'
-          '• **El nombre del perro**\n'
-          '• **El nombre de la universidad (ESPOCH)**\n'
-          '• **Un número de emergencia**';
-    }
-
-    // 2. Verificar si es una pregunta sobre el uso de Paw Track
-    final appHelp = _getAppHelpAnswer(qLower, user: user);
-    if (appHelp != null) return appHelp;
-
-    // 3. Preparar contexto resumido de caninos para la IA
-    String campusContext = '';
-    try {
-      final dogsSnap = await _db.collection(DataService.dogCollection).get();
-      final dogNames = dogsSnap.docs
-          .map((d) => d.data()['name'] ?? '')
-          .where((n) => n.toString().isNotEmpty)
-          .toList();
-      campusContext =
-          'Caninos registrados en la ESPOCH (${dogNames.length}): ${dogNames.join(", ")}.';
-    } catch (_) {}
-
-    final systemInstruction =
-        'Eres PawBot, el asistente virtual de Paw Track ESPOCH. '
-        'Responde únicamente lo que el usuario pregunta, de forma directa, natural, breve (máximo 90 palabras) y en español. '
-        'No menciones bases de datos, Firestore ni términos técnicos. '
-        'No inventes datos. $campusContext '
-        'El collar rojo es un identificativo con el nombre del perro, el nombre de la ESPOCH y un número de emergencia. '
-        'Ante síntomas o emergencias recomienda acudir a un veterinario o a la Clínica Veterinaria Docente de la ESPOCH.';
-
-    // 4. Intentar con Gemini Developer API si existe clave en variables de entorno
+    // 6. Respaldo opcional si se inyectó GEMINI_API_KEY por --dart-define
     if (_geminiEnvKey.isNotEmpty) {
-      final geminiReply = await _callGeminiRestApi(
+      final restReply = await _callGeminiDirectRest(
         systemInstruction: systemInstruction,
+        history: recentTurns,
         question: cleanQuestion,
       );
-      if (geminiReply != null) return geminiReply;
+      if (restReply != null) {
+        return PawBotMessage(text: restReply, isUser: false);
+      }
     }
 
-    // 5. Intentar con el endpoint REST gratuito de IA generativa
-    final freeAiReply = await _callFreeAiRestApi(
-      systemInstruction: systemInstruction,
-      question: cleanQuestion,
-    );
-    if (freeAiReply != null) return freeAiReply;
+    // 7. Si Firebase AI Logic devolvió error por falta de activación en la consola,
+    // avisar con claridad en vez de dar respuestas repetitivas falsas.
+    final errLower = (lastError ?? '').toLowerCase();
+    if (errLower.contains('not been used') ||
+        errLower.contains('disabled') ||
+        errLower.contains('firebasevertexai') ||
+        errLower.contains('api_key_service_blocked') ||
+        errLower.contains('permission_denied') ||
+        errLower.contains('403')) {
+      return PawBotMessage(
+        text:
+            '⚠️ **Falta activar Firebase AI Logic en tu consola de Firebase:**\n\n'
+            '1. Entra a **Firebase Console** → proyecto **PawTrack ESPOCH**.\n'
+            '2. En el menú izquierdo toca **Servicios de IA** → **AI Logic**.\n'
+            '3. Haz clic en **Comenzar** y selecciona **Gemini Developer API** (Plan gratuito Spark).\n\n'
+            'En cuanto lo actives, PawBot responderá automáticamente con Gemini.',
+        isUser: false,
+        isError: true,
+      );
+    }
 
-    // 6. Respaldo local especializado
-    return _getVeterinaryKnowledgeFallback(qLower);
+    if (errLower.contains('quota') || errLower.contains('429') || errLower.contains('resource_exhausted')) {
+      return PawBotMessage(
+        text:
+            '⏳ Se alcanzó temporalmente el límite de consultas por minuto de Gemini. Espera unos segundos e inténtalo de nuevo.',
+        isUser: false,
+        isError: true,
+      );
+    }
+
+    return PawBotMessage(
+      text:
+          'No pude conectarme con el servicio de inteligencia artificial en este momento. Verifica tu conexión a internet e inténtalo nuevamente.',
+      isUser: false,
+      isError: true,
+    );
   }
 
-  static Future<String?> _callGeminiRestApi({
+  // --------------------------------------------------------------------------
+  // CONSTRUCTOR DEL CONTEXTO REAL AUTORIZADO DESDE CLOUD FIRESTORE
+  // Incluye caninos, RAZAS ESTIMADAS (breedAnalysis), vacunas, historial
+  // médico, incidencias (filtradas por rol) y contactos de emergencia.
+  // --------------------------------------------------------------------------
+  static Future<String> _buildAuthorizedCampusContext(AppUser user) async {
+    final now = DateTime.now();
+    final buffer = StringBuffer();
+    buffer.writeln('FECHA Y HORA ACTUAL: ${_dateTimeFmt.format(now)}');
+    buffer.writeln(
+        'ROL DEL USUARIO ACTUAL: ${user.isStaff ? "Personal autorizado del campus (puede ver todas las incidencias)" : "Estudiante (solo puede ver sus propios reportes de incidencias)"}');
+    buffer.writeln();
+
+    // 1. Caninos + razas estimadas + vacunas + historial médico
+    try {
+      final dogsSnap =
+          await _db.collection(DataService.dogCollection).orderBy('name').get();
+      buffer.writeln('=== CANINOS REGISTRADOS EN PAW TRACK (${dogsSnap.docs.length}) ===');
+
+      if (dogsSnap.docs.isEmpty) {
+        buffer.writeln('No hay caninos registrados actualmente.');
+      } else {
+        for (final dogDoc in dogsSnap.docs) {
+          final d = Dog.fromDoc(dogDoc);
+          final breedsText = _formatBreedPredictions(d.breedAnalysis);
+
+          buffer.writeln('- Canino: ${d.name}');
+          buffer.writeln(
+              '  Sexo: ${d.sex} | Edad aprox.: ${d.age} año(s) | Color: ${d.color} | Collar rojo: ${d.hasRedCollar ? "Sí" : "No"} | Esterilizado: ${d.isSterilized ? "Sí" : "No"} | Alergias: ${d.allergies}');
+          buffer.writeln('  Razas estimadas (IA): $breedsText');
+          if (d.description.isNotEmpty) {
+            buffer.writeln('  Descripción: ${d.description}');
+          }
+
+          // Vacunas del canino
+          try {
+            final vacSnap = await dogDoc.reference
+                .collection(DataService.vaccineCollection)
+                .orderBy('appliedAt', descending: true)
+                .get();
+            if (vacSnap.docs.isEmpty) {
+              buffer.writeln('  Vacunas: Ninguna registrada.');
+            } else {
+              final vacList = vacSnap.docs.map((vDoc) {
+                final v = Vaccine.fromDoc(vDoc);
+                final next = v.nextDate != null
+                    ? ', próxima dosis: ${_dateFmt.format(v.nextDate!)}'
+                    : ', sin próxima dosis programada';
+                final notes = v.notes.isNotEmpty ? ' (notas: ${v.notes})' : '';
+                return '${v.name} (aplicada: ${_dateFmt.format(v.appliedAt)}$next)$notes';
+              }).join(' ; ');
+              buffer.writeln('  Vacunas: $vacList');
+            }
+          } catch (_) {}
+
+          // Historial médico del canino
+          try {
+            final medSnap = await dogDoc.reference
+                .collection(DataService.medicalCollection)
+                .orderBy('date', descending: true)
+                .get();
+            if (medSnap.docs.isEmpty) {
+              buffer.writeln('  Historial médico: Sin registros médicos.');
+            } else {
+              final medList = medSnap.docs.take(8).map((mDoc) {
+                final m = MedicalEntry.fromDoc(mDoc);
+                final details = <String>[
+                  '${m.title} (${_dateFmt.format(m.date)})',
+                  if (m.vetOrClinic != null && m.vetOrClinic!.isNotEmpty)
+                    'vet: ${m.vetOrClinic}',
+                  if (m.diagnosis != null && m.diagnosis!.isNotEmpty)
+                    'diagnóstico: ${m.diagnosis}',
+                  if (m.treatment != null && m.treatment!.isNotEmpty)
+                    'tratamiento: ${m.treatment}',
+                  if (m.description.isNotEmpty) 'obs: ${m.description}',
+                  if (m.nextVisit != null)
+                    'próxima cita: ${_dateTimeFmt.format(m.nextVisit!)}',
+                ];
+                return details.join(', ');
+              }).join(' ; ');
+              buffer.writeln('  Historial médico: $medList');
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (e) {
+      debugPrint('PawBot error leyendo canes: $e');
+    }
+
+    buffer.writeln();
+
+    // 2. Incidencias / Reportes (con control de permisos por rol)
+    try {
+      Query q = _db.collection(DataService.reportCollection);
+      if (!user.isStaff) {
+        q = q.where('reporterId', isEqualTo: user.uid);
+      }
+      final repSnap = await q.get();
+      final reports = repSnap.docs.map(Report.fromDoc).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      final scopeLabel = user.isStaff
+          ? 'INCIDENCIAS DEL CAMPUS'
+          : 'REPORTES PROPIOS DEL ESTUDIANTE ACTUAL';
+      buffer.writeln('=== $scopeLabel (${reports.length}) ===');
+
+      if (reports.isEmpty) {
+        buffer.writeln('No hay incidencias registradas.');
+      } else {
+        for (final r in reports.take(25)) {
+          final dogLabel =
+              r.unidentified ? 'Canino sin identificar' : (r.dogName ?? 'Canino');
+          final breedsText = r.breedAnalysis.isNotEmpty
+              ? ' | Razas detectadas en reporte: ${_formatBreedPredictions(r.breedAnalysis)}'
+              : '';
+          final note =
+              r.staffNote.isNotEmpty ? ' | Nota del personal: ${r.staffNote}' : '';
+          buffer.writeln(
+              '- Reporte (${_dateTimeFmt.format(r.createdAt)}): $dogLabel | Estado: ${r.status} | Tipo: ${r.incidentType} | Estado físico: ${r.dogStatus} | Descripción: "${r.description}"$breedsText$note');
+        }
+      }
+    } catch (e) {
+      debugPrint('PawBot error leyendo reportes: $e');
+    }
+
+    buffer.writeln();
+
+    // 3. Contactos de emergencia ESPOCH
+    try {
+      final contacts = await DataService.contacts().first;
+      buffer.writeln('=== CONTACTOS DE EMERGENCIA ESPOCH ===');
+      for (final c in contacts) {
+        buffer.writeln(
+            '- ${c.name} (${c.role}) | Teléfono: ${c.phone} | Correo: ${c.email} | ${c.description}');
+      }
+    } catch (_) {}
+
+    return buffer.toString();
+  }
+
+  /// Formatea la lista de razas estimadas (`breedAnalysis`) con los mismos
+  /// porcentajes relativos que muestra BreedAnalysisCard.
+  static String _formatBreedPredictions(List<BreedPrediction> breeds) {
+    if (breeds.isEmpty) return 'Sin análisis de raza registrado';
+    final total = breeds.fold<double>(0, (sum, b) => sum + b.score);
+    return breeds.map((b) {
+      final pct = total > 0 ? (b.score / total * 100).round() : 0;
+      return '${b.name} ($pct%)';
+    }).join(', ');
+  }
+
+  // --------------------------------------------------------------------------
+  // INSTRUCCIONES DEL SISTEMA PARA GEMINI (PERSONALIDAD Y REGLAS DE PAWBOT)
+  // --------------------------------------------------------------------------
+  static String _buildSystemInstruction({
+    required AppUser user,
+    required String campusContext,
+  }) {
+    return '''
+Eres **PawBot**, un asistente virtual inteligente y experto en perros, bienestar animal y en la aplicación móvil **Paw Track** de la Escuela Superior Politécnica de Chimborazo (ESPOCH).
+
+ESTILO DE RESPUESTA:
+- Responde de forma natural, conversacional, amigable y variada (como un asistente IA moderno), siempre en **español**.
+- Responde **directamente a lo que el usuario pregunta**, sin repetir respuestas genéricas ni soltar bloques innecesarios de información que no pidió.
+- NUNCA menciones palabras técnicas como "Cloud Firestore", "base de datos", "colección", "documento", "contexto" ni etiquetas internas.
+
+CÓMO RESPONDER SEGÚN EL TIPO DE PREGUNTA:
+1. **Preguntas generales sobre perros y mascotas** (razas de perros, características de cualquier raza, cuidados, alimentación, cachorros, comportamiento, adiestramiento, higiene, vacunas en general, prevención de enfermedades, curiosidades, primeros auxilios):
+   - Responde libremente con todo tu conocimiento general sobre perros de forma clara, útil y completa, adaptándote a la pregunta exacta del usuario.
+   - Si el usuario describe síntomas médicos, lesiones o emergencias, da orientación preventiva segura y recomienda acudir siempre a un médico veterinario (o a la Clínica Veterinaria Docente de la ESPOCH). No recetes medicamentos ni emitas diagnósticos definitivos.
+
+2. **Preguntas sobre los caninos de Paw Track (ESPOCH)** (nombres, cuántos hay, **razas estimadas**, edades, alergias, vacunas, próximas fechas de vacunación, historial médico, citas, incidencias/reportes, contactos de emergencia):
+   - Usa **EXCLUSIVAMENTE** los datos reales incluidos abajo en la sección de información del campus.
+   - **NUNCA inventes** perros, razas, fechas, vacunas, tratamientos ni reportes. Si un canino no tiene razas estimadas, vacunas o registros médicos, indícalo con claridad.
+   - Si preguntan por la **raza** de un canino del campus, indica sus razas estimadas con sus porcentajes y aclara brevemente que es una estimación visual por IA (no un examen genético).
+   - Si preguntan **cuál canino está próximo a vacunación**, compara las fechas de próxima dosis con la FECHA Y HORA ACTUAL y responde directamente diciendo el nombre del canino, la vacuna y la fecha más cercana.
+   - Si el usuario es Estudiante y pregunta por reportes de otros usuarios, indícale amablemente que solo puede consultar sus propios reportes.
+
+3. **Collar rojo en la ESPOCH**:
+   - El **collar rojo** es un identificativo que llevan los caninos del campus y contiene: **el nombre del perro**, **el nombre de la universidad (ESPOCH)** y **un número de emergencia**.
+   - Si preguntan "¿Qué significa el collar rojo?", responde únicamente su significado (sin listar perros a menos que pregunten qué perros lo llevan).
+
+4. **Ayuda sobre cómo usar Paw Track**:
+   - Explica pasos claros según las pantallas de la app: Inicio (Crear reporte, Mapa, Contactos, Dato curioso), Perros (catálogo, ficha con razas estimadas, vacunas e historial médico), Reportes (envío con foto validada por IA y GPS, edición mientras esté pendiente), Notificaciones y PawBot.
+
+5. **Temas fuera de alcance**:
+   - Si la pregunta no tiene ninguna relación con perros, bienestar animal o Paw Track (por ejemplo, fútbol, política, matemáticas o programación), declina con amabilidad en 1 o 2 frases diciendo que solo puedes ayudar con temas caninos y Paw Track.
+
+--- INFORMACIÓN ACTUAL DE PAW TRACK ESPOCH ---
+$campusContext
+''';
+  }
+
+  // --------------------------------------------------------------------------
+  // RESPALDO DIRECTO POR REST SI SE COMPILÓ CON --dart-define=GEMINI_API_KEY
+  // --------------------------------------------------------------------------
+  static Future<String?> _callGeminiDirectRest({
     required String systemInstruction,
+    required List<PawBotMessage> history,
     required String question,
   }) async {
     try {
+      final contents = <Map<String, dynamic>>[];
+      for (final msg in history) {
+        contents.add({
+          'role': msg.isUser ? 'user' : 'model',
+          'parts': [
+            {'text': msg.text}
+          ],
+        });
+      }
+      contents.add({
+        'role': 'user',
+        'parts': [
+          {'text': question}
+        ],
+      });
+
       final uri = Uri.parse(
         'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$_geminiEnvKey',
       );
@@ -1067,21 +426,14 @@ class PawBotService {
                   {'text': systemInstruction}
                 ]
               },
-              'contents': [
-                {
-                  'role': 'user',
-                  'parts': [
-                    {'text': question}
-                  ]
-                }
-              ],
+              'contents': contents,
               'generationConfig': {
-                'temperature': 0.3,
-                'maxOutputTokens': 300,
+                'temperature': 0.65,
+                'maxOutputTokens': 700,
               },
             }),
           )
-          .timeout(const Duration(seconds: 7));
+          .timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -1091,174 +443,9 @@ class PawBotService {
           return text.trim();
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('PawBot Direct REST error: $e');
+    }
     return null;
   }
-
-  static Future<String?> _callFreeAiRestApi({
-    required String systemInstruction,
-    required String question,
-  }) async {
-    try {
-      final uri = Uri.parse(_freeAiEndpoint);
-      final response = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'model': 'openai',
-              'messages': [
-                {'role': 'system', 'content': systemInstruction},
-                {'role': 'user', 'content': question},
-              ],
-              'temperature': 0.3,
-            }),
-          )
-          .timeout(const Duration(seconds: 7));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final content =
-            data['choices']?[0]?['message']?['content']?.toString();
-        if (content != null && content.trim().isNotEmpty) {
-          return content.trim();
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  // --------------------------------------------------------------------------
-  // GUÍA DE FUNCIONAMIENTO DE PAW TRACK
-  // --------------------------------------------------------------------------
-  static String? _getAppHelpAnswer(String q, {required AppUser user}) {
-    if (_containsAny(q, [
-      'como puedo reportar',
-      'como reportar',
-      'como hago un reporte',
-      'como crear un reporte',
-      'reportar una incidencia',
-    ])) {
-      return '📱 **Para reportar una incidencia:**\n\n'
-          '1. En **Inicio**, toca **"Crear reporte"**.\n'
-          '2. Adjunta una foto clara del canino.\n'
-          '3. Selecciona el canino (o *Sin identificar*), su estado y el tipo de incidencia.\n'
-          '4. Verifica la ubicación en el mapa, agrega una breve descripción y presiona **"Enviar reporte"**.';
-    }
-
-    if (_containsAny(q, [
-      'registrar un canino',
-      'registrar un perro',
-      'agregar un perro',
-      'como registro un perro',
-    ])) {
-      return '🐕 **Para registrar un canino (solo Personal):**\n\n'
-          '1. Entra a la sección **Perros** desde el menú lateral.\n'
-          '2. Toca **"Agregar perro"** y completa su nombre, sexo, edad, color, alergias y foto.\n'
-          '3. Presiona **"Guardar"** para añadirlo al catálogo.';
-    }
-
-    if (_containsAny(q, [
-      'como registro una vacuna',
-      'como registrar vacuna',
-      'donde registro vacuna',
-    ])) {
-      return '💉 **Para registrar una vacuna (solo Personal):**\n\n'
-          '1. Entra a **Perros** y abre la ficha del canino.\n'
-          '2. Toca **"Añadir vacuna"**, elige el tipo de vacuna, la fecha aplicada y la próxima dosis.\n'
-          '3. Guarda el registro.';
-    }
-
-    if (_containsAny(q, ['que es pawtrack', 'que es paw track', 'como funciona paw'])) {
-      return '🐾 **Paw Track ESPOCH** permite consultar el catálogo de caninos del campus, revisar sus vacunas e historial médico, reportar incidencias con ubicación en el mapa y recibir notificaciones.';
-    }
-
-    return null;
-  }
-
-  // --------------------------------------------------------------------------
-  // BASE DE CONOCIMIENTO EDUCATIVO CANINO (RESPALDO LOCAL)
-  // --------------------------------------------------------------------------
-  static String _getVeterinaryKnowledgeFallback(String q) {
-    if (_containsAny(q, ['cachorro', 'cachorros', 'bebe'])) {
-      return '🐶 **Cuidados básicos para un cachorro:**\n\n'
-          '• **Alimentación:** Balanceado para cachorros (3 a 4 veces al día) y agua fresca siempre.\n'
-          '• **Vacunas y desparasitación:** Empezar entre las 6 y 8 semanas según indicación veterinaria.\n'
-          '• **Descanso e higiene:** Un lugar limpio, cálido y seguro.\n\n'
-          '🩺 *Recuerda acudir a un veterinario para definir su esquema de vacunas.*';
-    }
-
-    if (_containsAny(q, ['alimentacion', 'comida', 'comer', 'toxico', 'chocolate', 'hueso'])) {
-      return '🥣 **Alimentación canina:**\n\n'
-          '• Ofréceles balanceado adecuado a su edad y agua limpia.\n'
-          '• Evita chocolate, cebolla, ajo, uvas, aguacate, restos muy condimentados y **huesos cocidos**.\n\n'
-          '🩺 *Si un canino ingirió algo tóxico, acude de inmediato a un veterinario.*';
-    }
-
-    if (_containsAny(q, ['higiene', 'bano', 'banar', 'limpieza', 'pulgas', 'garrapatas'])) {
-      return '🧼 **Higiene canina:**\n\n'
-          '• Baña cada 3 a 4 semanas con champú especial para perros y cepilla su pelaje con regularidad.\n'
-          '• Mantén al día el control de pulgas y garrapatas con asesoría veterinaria.';
-    }
-
-    if (_containsAny(q, ['herido', 'emergencia', 'atropellado', 'sangre', 'sintoma', 'vomito'])) {
-      return '🚑 **Ante un canino herido o con síntomas:**\n\n'
-          '1. Acércate con calma y sin movimientos bruscos.\n'
-          '2. No le des medicamentos humanos.\n'
-          '3. Crea un reporte con foto y ubicación en Paw Track.\n'
-          '4. Comunícate con la **Clínica Veterinaria Docente ESPOCH** (`0991234567`) o **Seguridad Universitaria** (`032998200`).';
-    }
-
-    return '🐾 Puedo ayudarte con consultas sobre los caninos registrados, próximas fechas de vacunación, historial médico, incidencias, cuidado animal o uso de Paw Track. ¿Qué deseas saber?';
-  }
-
-  // --------------------------------------------------------------------------
-  // UTILIDADES DE NORMALIZACIÓN Y VALIDACIÓN DE ALCANCE
-  // --------------------------------------------------------------------------
-  static String _normalize(String input) {
-    return input
-        .toLowerCase()
-        .replaceAll('á', 'a')
-        .replaceAll('é', 'e')
-        .replaceAll('í', 'i')
-        .replaceAll('ó', 'o')
-        .replaceAll('ú', 'u')
-        .replaceAll('ü', 'u')
-        .replaceAll('ñ', 'n');
-  }
-
-  static bool _containsAny(String text, List<String> keywords) {
-    for (final k in keywords) {
-      if (text.contains(k)) return true;
-    }
-    return false;
-  }
-
-  static bool _isOutOfScope(String q) {
-    return _containsAny(q, [
-      'capital de',
-      'presidente de',
-      'futbol',
-      'partido de',
-      'receta de cocina',
-      'pelicula',
-      'horoscopo',
-      'criptomoneda',
-      'bitcoin',
-      'ecuacion matematica',
-      'programa en java',
-      'programa en python',
-      'quien gano el mundial',
-    ]);
-  }
-}
-
-enum _PawBotIntent {
-  firestoreDogs,
-  firestoreVaccines,
-  firestoreMedical,
-  firestoreReports,
-  firestoreContacts,
-  appHelp,
-  generalCare,
 }

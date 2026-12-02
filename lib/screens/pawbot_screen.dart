@@ -32,12 +32,12 @@ class _PawBotScreenState extends State<PawBotScreen> {
   // Preguntas sugeridas para facilitar la interacción rápida
   static const List<String> _suggestedQuestions = [
     '¿Cuál canino está próximo a vacunación?',
+    '¿Qué razas tienen los caninos registrados?',
     '¿Cuántos caninos están registrados?',
     '¿Qué incidencias están pendientes?',
-    '¿Cuál es el historial médico?',
     '¿Qué significa el collar rojo?',
-    '¿Cómo puedo reportar una incidencia?',
     '¿Qué cuidados necesita un cachorro?',
+    '¿Cómo puedo reportar una incidencia?',
     'Contactos de emergencia ESPOCH',
   ];
 
@@ -73,6 +73,8 @@ class _PawBotScreenState extends State<PawBotScreen> {
 
     _inputController.clear();
 
+    final previousHistory = List<PawBotMessage>.from(_messages);
+
     setState(() {
       _messages.add(PawBotMessage(text: text, isUser: true));
       _isTyping = true;
@@ -82,7 +84,7 @@ class _PawBotScreenState extends State<PawBotScreen> {
     final reply = await PawBotService.ask(
       question: text,
       user: widget.user,
-      history: _messages,
+      history: previousHistory,
     );
 
     if (!mounted) return;
