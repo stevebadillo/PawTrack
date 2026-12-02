@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
+import '../services/breed_name_localizer.dart';
 
 class BreedAnalysisCard extends StatelessWidget {
   final List<BreedPrediction> breeds;
@@ -22,7 +23,11 @@ class BreedAnalysisCard extends StatelessWidget {
         const Row(children: [
           Icon(Icons.pets, size: 18, color: Color(0xFF0D3B73)),
           SizedBox(width: 8),
-          Text('Razas estimadas', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0B2545))),
+          Text('Razas estimadas',
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0B2545))),
         ]),
         const SizedBox(height: 12),
         ...breeds.map((breed) {
@@ -30,12 +35,27 @@ class BreedAnalysisCard extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(children: [
-              Expanded(child: Text(breed.name, style: const TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.w600))),
-              Text('${relative.round()}%', style: const TextStyle(color: Color(0xFF0D3B73), fontWeight: FontWeight.w800)),
+              Expanded(
+                child: Text(
+                  BreedNameLocalizer.spanishName(
+                    id: breed.id,
+                    name: breed.name,
+                  ),
+                  style: const TextStyle(
+                    color: Color(0xFF334155),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text('${relative.round()}%',
+                  style: const TextStyle(
+                      color: Color(0xFF0D3B73), fontWeight: FontWeight.w800)),
             ]),
           );
         }),
-        const Text('Distribución relativa entre las razas detectadas por IA; no representa porcentaje genético.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+        const Text(
+            'Distribución relativa entre las razas detectadas por IA; no representa porcentaje genético.',
+            style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
       ]),
     );
   }

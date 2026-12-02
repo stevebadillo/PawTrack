@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../firebase_options.dart';
 import '../models/models.dart';
+import 'breed_name_localizer.dart';
 import 'data_service.dart';
 
 // ============================================================================
@@ -385,7 +386,8 @@ class PawBotService {
     final total = breeds.fold<double>(0, (sum, b) => sum + b.score);
     return breeds.map((b) {
       final pct = total > 0 ? (b.score / total * 100).round() : 0;
-      return '${b.name} ($pct%)';
+      final name = BreedNameLocalizer.spanishName(id: b.id, name: b.name);
+      return '$name ($pct%)';
     }).join(', ');
   }
 

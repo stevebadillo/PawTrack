@@ -9,6 +9,7 @@ import 'report_form_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'pawbot_screen.dart';
+import '../widgets/profile_avatar.dart';
 
 // ============================================================================
 // PANTALLA CONTENEDORA PRINCIPAL (HomeScreen)
@@ -160,49 +161,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
-                        // Botón circular derecho con huella -> Regresa directamente al Inicio
+                        // Acceso al perfil para personalizar el avatar.
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (_tab != 0) {
-                              setState(() => _tab = 0);
-                            }
-                          },
+                          onTap: () => setState(() => _tab = 5),
                           child: Tooltip(
-                            message: 'Ir al inicio',
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF0D3B73),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.pets,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 0,
-                                  right: 0,
-                                  child: Container(
-                                    width: 11,
-                                    height: 11,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF97316),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                          color: Colors.white, width: 1.5),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            message: 'Personalizar avatar',
+                            child: ProfileAvatar(
+                              uid: user.uid,
+                              fallbackName: user.name,
+                              size: 44,
                             ),
                           ),
                         ),
@@ -317,8 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? FloatingActionButton.extended(
                   onPressed: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
-                        builder: (_) => PawBotScreen(user: user)),
+                    MaterialPageRoute(builder: (_) => PawBotScreen(user: user)),
                   ),
                   backgroundColor: const Color(0xFF0D3B73),
                   foregroundColor: Colors.white,
