@@ -27,4 +27,23 @@ void main() {
       'Unknown breed',
     );
   });
+
+  test('normaliza guiones, guiones bajos y espacios en los identificadores',
+      () {
+    expect(
+      BreedNameLocalizer.spanishName(
+        id: 'black-and-tan-coonhound',
+        name: '',
+      ),
+      'Coonhound negro y fuego',
+    );
+    expect(
+      BreedNameLocalizer.spanishName(id: 'shih_tzu', name: ''),
+      'Shih Tzu',
+    );
+    expect(
+      BreedNameLocalizer.spanishName(id: '', name: '  DALMATIAN  '),
+      'Dálmata',
+    );
+  });
 }

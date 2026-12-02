@@ -122,9 +122,20 @@ class BreedNameLocalizer {
     'yorkshire terrier': 'Yorkshire terrier',
   };
 
+  static final Map<String, String> _normalizedSpanishNames = {
+    for (final entry in _spanishNames.entries)
+      _normalize(entry.key): entry.value,
+  };
+
+  static String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[-_]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
   static String spanishName({required String id, required String name}) {
-    final normalizedId = id.toLowerCase().replaceAll('-', ' ').trim();
-    final normalizedName = name.toLowerCase().trim();
-    return _spanishNames[normalizedId] ?? _spanishNames[normalizedName] ?? name;
+    return _normalizedSpanishNames[_normalize(id)] ??
+        _normalizedSpanishNames[_normalize(name)] ??
+        name;
   }
 }
