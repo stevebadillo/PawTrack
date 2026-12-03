@@ -36,6 +36,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
   Uint8List? _photo;
   List<BreedPrediction> _breedAnalysis = const [];
   bool _analyzingBreed = false;
+  String? _breedAnalysisMessage;
 
   // Inline medical entries and vaccines collected before saving the dog
   final List<Map<String, dynamic>> _medicalEntries = [];
@@ -88,14 +89,36 @@ class _DogFormScreenState extends State<DogFormScreen> {
           }
           return;
         }
-        if (mounted) setState(() { _photo = bytes; _breedAnalysis = const []; _analyzingBreed = true; });
+        if (mounted) {
+          setState(() {
+            _photo = bytes;
+            _breedAnalysis = const [];
+            _breedAnalysisMessage = null;
+            _analyzingBreed = true;
+          });
+        }
         try {
           final breeds = await BreedAnalysisService.analyze(bytes);
-          if (mounted) setState(() => _breedAnalysis = breeds);
+          if (mounted) {
+            setState(() {
+              _breedAnalysis = breeds;
+              if (breeds.isEmpty) {
+                _breedAnalysisMessage =
+                    'No se detectó una raza compatible con esta foto.';
+              }
+            });
+          }
         } catch (error) {
           // Breed recognition is optional. Keep the photo and let staff choose
           // the breed manually when automatic classification is unavailable.
           debugPrint('Breed analysis unavailable: $error');
+          if (mounted) {
+            setState(() => _breedAnalysisMessage = '$error');
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text('No se pudieron analizar las razas: $error')),
+            );
+          }
         } finally {
           if (mounted) setState(() => _analyzingBreed = false);
         }
@@ -396,6 +419,14 @@ class _DogFormScreenState extends State<DogFormScreen> {
                 child: Center(child: Text('Analizando posibles razas…')),
               ),
             ],
+            if (!_analyzingBreed && _breedAnalysisMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _breedAnalysisMessage!,
+                  style: const TextStyle(color: Color(0xFF64748B)),
+                ),
+              ),
             if (_breedAnalysis.isNotEmpty)
               BreedAnalysisCard(breeds: _breedAnalysis),
             const SizedBox(height: 22),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -7,25 +8,67 @@ import 'package:http/http.dart' as http;
 
 import '../models/models.dart';
 
+class BreedAnalysisException implements Exception {
+  final String message;
+  const BreedAnalysisException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class BreedAnalysisService {
   static const _endpoint =
       'https://pawtrack-breed-api.steveajedrez5.workers.dev/';
+  static const _requestTimeout = Duration(seconds: 30);
 
-  static Future<List<BreedPrediction>> analyze(Uint8List image) async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (token == null) throw StateError('Inicia sesión para analizar la foto.');
+  static Future<List<BreedPrediction>> analyze(
+    Uint8List image, {
+    http.Client? client,
+    Future<String?> Function()? tokenProvider,
+    Duration requestTimeout = _requestTimeout,
+  }) async {
+    final tokenFuture = tokenProvider?.call() ??
+        FirebaseAuth.instance.currentUser?.getIdToken();
+    if (tokenFuture == null) {
+      throw const BreedAnalysisException(
+          'Inicia sesión para analizar la foto.');
+    }
+
+    final String? token;
+    try {
+      token = await tokenFuture.timeout(requestTimeout);
+    } on TimeoutException {
+      throw const BreedAnalysisException(
+          'No se pudo validar la sesión. Comprueba tu conexión e inténtalo de nuevo.');
+    }
+    if (token == null) {
+      throw const BreedAnalysisException(
+          'Inicia sesión para analizar la foto.');
+    }
 
     // Upscale very small images before sending them to image classification.
     final imageForAnalysis = await _ensureMinimumSide(image, 200);
 
-    final response = await http.post(
-      Uri.parse(_endpoint),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'imageBase64': base64Encode(imageForAnalysis)}),
-    );
+    final requestClient = client ?? http.Client();
+    late final http.Response response;
+    try {
+      response = await requestClient
+          .post(
+            Uri.parse(_endpoint),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'imageBase64': base64Encode(imageForAnalysis)}),
+          )
+          .timeout(requestTimeout);
+    } on TimeoutException {
+      throw const BreedAnalysisException(
+          'El análisis de razas tardó demasiado. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      if (client == null) requestClient.close();
+    }
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var errorMessage = 'HTTP ${response.statusCode}';
       try {

@@ -121,6 +121,12 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
           // Breed recognition is optional. Keep the report photo and allow
           // the student to continue without an automatic breed suggestion.
           debugPrint('Breed analysis unavailable: $error');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text('No se pudieron analizar las razas: $error')),
+            );
+          }
         } finally {
           if (mounted) setState(() => _checkingPhoto = false);
         }
