@@ -5,7 +5,7 @@ import '../models/models.dart';
 import '../services/data_service.dart';
 import '../widgets/breed_analysis_card.dart';
 import '../widgets/ai_avatar_card.dart';
-import '../widgets/dog_avatar.dart';
+import 'dog_ar_screen.dart';
 import 'dog_form_screen.dart';
 import 'medical_entry_screen.dart';
 import 'report_form_screen.dart';
@@ -235,11 +235,20 @@ class DogDetailScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(18),
                         child: Row(
                           children: [
-                            DogAvatar(
-                              dog: d,
-                              width: 105,
-                              height: 115,
+                            ClipRRect(
                               borderRadius: BorderRadius.circular(18),
+                              child: SizedBox(
+                                width: 105,
+                                height: 115,
+                                child: d.photoUrl.isNotEmpty
+                                    ? Image.network(
+                                        d.photoUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            _photoPlaceholder(),
+                                      )
+                                    : _photoPlaceholder(),
+                              ),
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -303,6 +312,33 @@ class DogDetailScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
+
+              if (d.name.trim().toLowerCase() == 'kurt') ...[
+                SizedBox(
+                  height: 50,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0D3B73),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => DogArScreen(dogName: d.name),
+                      ),
+                    ),
+                    icon: const Icon(Icons.view_in_ar_outlined, size: 20),
+                    label: const Text(
+                      'Ver en 3D y AR',
+                      style: TextStyle(
+                          fontSize: 14.5, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               if (user.isStaff) ...[
                 Row(
@@ -779,5 +815,14 @@ class DogDetailScreen extends StatelessWidget {
         );
       }
     }
+  }
+
+  Widget _photoPlaceholder() {
+    return Container(
+      color: const Color(0xFFF1F5FB),
+      child: const Center(
+        child: Icon(Icons.pets, size: 40, color: Color(0xFF93C5FD)),
+      ),
+    );
   }
 }
