@@ -47,6 +47,22 @@ function json(body, status = 200, extraHeaders = {}) {
   });
 }
 
+function logAiError(context, error) {
+  const details = {
+    name: typeof error?.name === 'string' ? error.name.slice(0, 100) : 'Error',
+    message: typeof error?.message === 'string'
+      ? error.message.slice(0, 500)
+      : String(error).slice(0, 500),
+  };
+  if (typeof error?.code === 'string' || typeof error?.code === 'number') {
+    details.code = error.code;
+  }
+  if (typeof error?.status === 'string' || typeof error?.status === 'number') {
+    details.status = error.status;
+  }
+  console.error(context, details);
+}
+
 async function verifyFirebaseUser(request, env) {
   const authorization = request.headers.get('Authorization') || '';
   const match = authorization.match(/^Bearer (.+)$/i);
@@ -179,15 +195,15 @@ export default {
         }));
       return json({ breeds });
     } catch (error) {
-      console.error('Cloudflare Workers AI breed classification failed');
       if (input?.action === 'dogAvatar' || input?.action === 'profileAvatar') {
-        console.error('Cloudflare Workers AI dog avatar generation failed', error?.message || '');
+        logAiError('Cloudflare Workers AI dog avatar generation failed', error);
         const detail = String(error?.message || '').toLowerCase();
         if (detail.includes('quota') || detail.includes('limit') || detail.includes('429')) {
           return json({ error: 'Se agotó la cuota gratuita diaria de generación. Inténtalo después del reinicio diario.' }, 429);
         }
         return json({ error: 'Cloudflare AI no pudo generar el avatar. Inténtalo de nuevo más tarde.' }, 502);
       }
+      logAiError('Cloudflare Workers AI breed classification failed', error);
       return json({ error: 'No se pudo analizar la foto con Cloudflare Workers AI.' }, 502);
     }
   },
