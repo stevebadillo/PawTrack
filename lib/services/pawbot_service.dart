@@ -55,10 +55,29 @@ class PawBotService {
     'gemini-3.5-flash',
   ];
 
-  // Caché breve (25 s) del contexto de Firestore para ahorrar lecturas y tokens
-  static String? _cachedContext;
-  static String? _cachedUid;
-  static DateTime _cacheTime = DateTime.fromMillisecondsSinceEpoch(0);
+  static const List<String> _spanishMonths = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+
+  /// Formato de fecha largo en español + ISO (ej. "4 de diciembre de 2026 (2026-12-04)")
+  /// para evitar ambigüedades dd/MM vs MM/dd en el modelo de IA.
+  static String _formatLongDateEs(DateTime d) {
+    final month = _spanishMonths[d.month - 1];
+    final iso =
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return '${d.day} de $month de ${d.year} ($iso)';
+  }
 
   // --------------------------------------------------------------------------
   // PUNTO DE ENTRADA PRINCIPAL
@@ -177,7 +196,7 @@ class PawBotService {
           );
 
           final generationConfig = <String, dynamic>{
-            'temperature': 0.65,
+            'temperature': 0.3,
             'maxOutputTokens': 800,
             if (!modelName.contains('lite'))
               'thinkingConfig': {'thinkingBudget': 0},
@@ -258,7 +277,7 @@ class PawBotService {
               },
               'contents': contents,
               'generationConfig': {
-                'temperature': 0.65,
+                'temperature': 0.3,
                 'maxOutputTokens': 800,
               },
             }),
@@ -296,18 +315,20 @@ class PawBotService {
   }
 
   // --------------------------------------------------------------------------
-  // CONTEXTO COMPACTO DE FIRESTORE (AHORRA TOKENS E INCLUYE RAZAS)
+  // CONTEXTO EN TIEMPO REAL DE FIRESTORE (SIEMPRE FRESCO, SIN CACHÉ)
   // --------------------------------------------------------------------------
   static Future<String> _getAuthorizedCampusContext(AppUser user) async {
     final now = DateTime.now();
-    if (_cachedContext != null &&
-        _cachedUid == user.uid &&
-        now.difference(_cacheTime).inSeconds < 25) {
-      return _cachedContext!;
-    }
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final timeStr =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     final buffer = StringBuffer();
-    buffer.writeln('HOY: ${_dateTimeFmt.format(now)} | ROL: ${user.isStaff ? "Personal" : "Estudiante"}');
+    buffer.writeln(
+        'HOY: ${_formatLongDateEs(now)} a las $timeStr | ROL: ${user.isStaff ? "Personal" : "Estudiante"}');
+
+    final upcomingVaccines = <({String dog, Vaccine vac})>[];
+    final overdueVaccines = <({String dog, Vaccine vac})>[];
 
     try {
       final dogsSnap =
@@ -328,8 +349,25 @@ class PawBotService {
         if (vacSnap.docs.isNotEmpty) {
           final vStr = vacSnap.docs.take(6).map((vDoc) {
             final v = Vaccine.fromDoc(vDoc);
-            final nx = v.nextDate != null ? '->próx:${_dateFmt.format(v.nextDate!)}' : '';
-            return '${v.name}(${_dateFmt.format(v.appliedAt)}$nx)';
+            var nx = '';
+            if (v.nextDate != null) {
+              final nextDay = DateTime(
+                  v.nextDate!.year, v.nextDate!.month, v.nextDate!.day);
+              if (nextDay.isBefore(startOfToday)) {
+                overdueVaccines.add((dog: d.name, vac: v));
+                final daysAgo = startOfToday.difference(nextDay).inDays;
+                nx =
+                    '->VENCIDA el ${_formatLongDateEs(v.nextDate!)} (hace $daysAgo ${daysAgo == 1 ? "día" : "días"})';
+              } else {
+                upcomingVaccines.add((dog: d.name, vac: v));
+                final daysLeft = nextDay.difference(startOfToday).inDays;
+                final whenLabel = daysLeft == 0
+                    ? 'HOY'
+                    : 'en $daysLeft ${daysLeft == 1 ? "día" : "días"}';
+                nx = '->PRÓXIMA el ${_formatLongDateEs(v.nextDate!)} ($whenLabel)';
+              }
+            }
+            return '${v.name}(aplicada:${_formatLongDateEs(v.appliedAt)}$nx)';
           }).join(', ');
           buffer.writeln('  Vacunas: $vStr');
         }
@@ -341,15 +379,50 @@ class PawBotService {
         if (medSnap.docs.isNotEmpty) {
           final mStr = medSnap.docs.take(4).map((mDoc) {
             final m = MedicalEntry.fromDoc(mDoc);
-            final nx = m.nextVisit != null ? ', cita:${_dateTimeFmt.format(m.nextVisit!)}' : '';
-            final dg = (m.diagnosis ?? '').isNotEmpty ? ', diag:${m.diagnosis}' : '';
-            final tr = (m.treatment ?? '').isNotEmpty ? ', trat:${m.treatment}' : '';
-            return '${m.title}(${_dateFmt.format(m.date)}$dg$tr$nx)';
+            final nx = m.nextVisit != null
+                ? ', cita:${_formatLongDateEs(m.nextVisit!)} ${m.nextVisit!.hour.toString().padLeft(2, '0')}:${m.nextVisit!.minute.toString().padLeft(2, '0')}'
+                : '';
+            final dg =
+                (m.diagnosis ?? '').isNotEmpty ? ', diag:${m.diagnosis}' : '';
+            final tr =
+                (m.treatment ?? '').isNotEmpty ? ', trat:${m.treatment}' : '';
+            return '${m.title}(${_formatLongDateEs(m.date)}$dg$tr$nx)';
           }).join('; ');
           buffer.writeln('  Médico: $mStr');
         }
       }
     } catch (_) {}
+
+    upcomingVaccines.sort((a, b) => a.vac.nextDate!.compareTo(b.vac.nextDate!));
+    overdueVaccines.sort((a, b) => a.vac.nextDate!.compareTo(b.vac.nextDate!));
+
+    buffer.writeln('RESUMEN DE VACUNACIÓN CALCULADO:');
+    if (upcomingVaccines.isNotEmpty) {
+      final nearest = upcomingVaccines.first;
+      buffer.writeln(
+          '- Próxima vacunación futura más cercana: ${nearest.dog} (${nearest.vac.name}) el ${_formatLongDateEs(nearest.vac.nextDate!)}.');
+      if (upcomingVaccines.length > 1) {
+        final rest = upcomingVaccines
+            .skip(1)
+            .take(5)
+            .map((e) =>
+                '${e.dog} (${e.vac.name}) el ${_formatLongDateEs(e.vac.nextDate!)}')
+            .join('; ');
+        buffer.writeln('- Siguientes vacunaciones futuras: $rest.');
+      }
+    } else {
+      buffer.writeln(
+          '- Próxima vacunación futura más cercana: Ninguna programada a futuro.');
+    }
+    if (overdueVaccines.isNotEmpty) {
+      final overdueStr = overdueVaccines
+          .map((e) =>
+              '${e.dog} (${e.vac.name}) venció el ${_formatLongDateEs(e.vac.nextDate!)}')
+          .join('; ');
+      buffer.writeln('- Vacunas ya vencidas/atrasadas: $overdueStr.');
+    } else {
+      buffer.writeln('- Vacunas ya vencidas/atrasadas: Ninguna.');
+    }
 
     try {
       Query q = _db.collection(DataService.reportCollection);
@@ -370,15 +443,19 @@ class PawBotService {
 
     try {
       final contacts = await DataService.contacts().first;
-      buffer.writeln(
-          'CONTACTOS: ${contacts.map((c) => '${c.name}:${c.phone}').join(' | ')}');
+      final contactsStr = contacts.map((c) {
+        final extras = <String>[
+          if (c.role.trim().isNotEmpty) c.role.trim(),
+          if (c.phone.trim().isNotEmpty) 'tel:${c.phone.trim()}',
+          if (c.email.trim().isNotEmpty) 'email:${c.email.trim()}',
+          if (c.description.trim().isNotEmpty) c.description.trim(),
+        ];
+        return '${c.name} (${extras.join(", ")})';
+      }).join(' | ');
+      buffer.writeln('CONTACTOS: $contactsStr');
     } catch (_) {}
 
-    final built = buffer.toString();
-    _cachedContext = built;
-    _cachedUid = user.uid;
-    _cacheTime = now;
-    return built;
+    return buffer.toString();
   }
 
   static String _formatBreedPredictions(List<BreedPrediction> breeds) {
@@ -440,7 +517,7 @@ REGLAS:
 1. Responde siempre en español de forma natural, conversacional, clara y directa a lo preguntado (como ChatGPT). Escribe en texto limpio sin asteriscos (* ni **), sin cursivas ni encabezados Markdown; para listas usa viñetas simples con "• " o números "1. ".
 2. Nunca menciones "Firestore", "base de datos", "en el sistema" ni etiquetas técnicas.
 3. Preguntas generales sobre perros (razas, cuidados, comida, frutas, tóxicos, cachorros, adiestramiento, comportamiento, higiene, vacunas, salud): responde de forma completa y útil con tu conocimiento canino. Ante síntomas o emergencias recomienda ir al veterinario o a la Clínica Veterinaria Docente ESPOCH (no recetes medicamentos).
-4. Preguntas sobre caninos del campus ESPOCH (nombres, razas, vacunas, próxima vacunación, historial médico, citas, reportes, contactos): usa SOLO los datos reales de abajo sin inventar nada. Al hablar de la raza de un canino menciónala directamente (ej. "Su raza es principalmente Beagle (98%)...") y NUNCA agregues frases como "estimada por inteligencia artificial", "estimación visual", "determinada mediante IA" ni aclaraciones similares.
+4. Preguntas sobre caninos del campus ESPOCH (nombres, razas, vacunas, próxima vacunación, historial médico, citas, reportes, contactos): usa SOLO los datos reales de abajo sin inventar nada. Para preguntas de vacunación apóyate estrictamente en RESUMEN DE VACUNACIÓN CALCULADO, distinguiendo con claridad entre la próxima vacunación futura (PRÓXIMA) y las ya vencidas/atrasadas (VENCIDA). Al hablar de la raza de un canino menciónala directamente (ej. "Su raza es principalmente Beagle (98%)...") y NUNCA agregues frases como "estimada por inteligencia artificial", "estimación visual", "determinada mediante IA" ni aclaraciones similares.
 5. El collar rojo es un identificativo con el nombre del perro, el nombre de la ESPOCH y un número de emergencia (si preguntan qué significa, explica solo eso).
 6. Temas ajenos a perros o Paw Track: declina amablemente en una oración.
 
