@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
 import '../services/data_service.dart';
+import '../utils/incident_types.dart';
 import '../widgets/breed_analysis_card.dart';
 import 'edit_report_screen.dart';
 import 'report_form_screen.dart';
@@ -642,14 +643,17 @@ class _FilterModalState extends State<_FilterModal> {
               // 2. Tipo de incidencia
               const Text('Tipo de incidencia', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: Color(0xFF0B2545))),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  _chip('Perdido', _type == 'perdido', () => setState(() => _type = _type == 'perdido' ? null : 'perdido')),
-                  const SizedBox(width: 8),
-                  _chip('Agresivo', _type == 'agresivo', () => setState(() => _type = _type == 'agresivo' ? null : 'agresivo')),
-                  const SizedBox(width: 8),
-                  _chip('Otro', _type == 'otro', () => setState(() => _type = _type == 'otro' ? null : 'otro')),
-                ],
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: incidentTypeOptions.map((option) {
+                  return _chip(
+                    option.label,
+                    _type == option.key,
+                    () => setState(() =>
+                        _type = _type == option.key ? null : option.key),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: 20),
 
@@ -1243,7 +1247,7 @@ class _ReportSheetState extends State<ReportSheet> {
                   const Divider(height: 18, color: Color(0xFFF1F5F9)),
                   _detailRow(
                     'Tipo de incidencia',
-                    Text(r.incidentType.isNotEmpty ? r.incidentType.capitalize() : 'Otro', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0F2B48))),
+                    Text(incidentTypeLabel(r.incidentType), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0F2B48))),
                   ),
                   const Divider(height: 18, color: Color(0xFFF1F5F9)),
                   _detailRow(

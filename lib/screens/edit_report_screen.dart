@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
 import '../services/data_service.dart';
+import '../utils/incident_types.dart';
 
 class EditReportScreen extends StatefulWidget {
   final Report report;
@@ -515,21 +516,15 @@ class _EditReportScreenState extends State<EditReportScreen> {
   }
 
   Widget _buildIncidentTypeChips() {
-    final types = [
-      {'key': 'perdido', 'label': 'Perdido'},
-      {'key': 'agresivo', 'label': 'Agresivo'},
-      {'key': 'otro', 'label': 'Otro'},
-    ];
-
-    return Row(
-      children: types.map((t) {
-        final key = t['key'] as String;
-        final label = t['label'] as String;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: incidentTypeOptions.map((option) {
+        final key = option.key;
+        final label = option.label;
         final isSelected = _incidentType == key;
 
-        return Padding(
-          padding: const EdgeInsets.only(right: 10),
-          child: InkWell(
+        return InkWell(
             onTap: () => setState(() => _incidentType = key),
             borderRadius: BorderRadius.circular(20),
             child: Container(
@@ -559,8 +554,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                 ],
               ),
             ),
-          ),
-        );
+          );
       }).toList(),
     );
   }

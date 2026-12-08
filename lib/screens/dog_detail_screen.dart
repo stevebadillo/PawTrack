@@ -313,8 +313,7 @@ class DogDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              if (d.name.trim().toLowerCase() == 'kurt') ...[
-                SizedBox(
+              SizedBox(
                   height: 50,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
@@ -336,9 +335,8 @@ class DogDetailScreen extends StatelessWidget {
                           fontSize: 14.5, fontWeight: FontWeight.w800),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-              ],
+              ),
+              const SizedBox(height: 16),
 
               if (user.isStaff) ...[
                 Row(
