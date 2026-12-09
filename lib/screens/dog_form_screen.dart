@@ -14,7 +14,7 @@ import 'vaccine_form_screen.dart';
 
 final _dateFmt = DateFormat('dd/MM/yyyy');
 
-/// Registro de perros (RF04) - solo personal.
+/// Registro de canes (RF04) - solo personal.
 class DogFormScreen extends StatefulWidget {
   final AppUser user;
   final Dog? dog;
@@ -259,7 +259,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.dog == null
-                ? 'Perro añadido al catálogo.'
+                ? 'Can añadido al catálogo.'
                 : 'Cambios guardados.'),
           ),
         );
@@ -327,7 +327,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
                 ),
                 const SizedBox(width: 14),
                 Text(
-                  isNew ? 'Añadir perro' : 'Editar perro',
+                  isNew ? 'Añadir can' : 'Editar can',
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -370,7 +370,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
                                   Icon(Icons.pets,
                                       size: 40, color: Color(0xFF93C5FD)),
                                   SizedBox(height: 6),
-                                  Text('Añade una foto del perro',
+                                  Text('Añade una foto del can',
                                       style: TextStyle(
                                           color: Color(0xFF94A3B8),
                                           fontSize: 12)),
@@ -435,7 +435,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
             _sectionLabel('Identificación'),
             _inputField(
               controller: _name,
-              hint: 'Nombre del perro',
+              hint: 'Nombre del can',
               icon: Icons.pets_outlined,
               validator: (v) => v == null || v.trim().isEmpty
                   ? 'El nombre es obligatorio.'
@@ -576,7 +576,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
           ],
         ),
       ),
-      // ── BOTTOM BAR: Guardar perro ──
+      // ── BOTTOM BAR: Guardar can ──
       bottomNavigationBar: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         decoration: const BoxDecoration(
@@ -606,7 +606,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
                         ? 'Subiendo foto ${(100 * _uploadProgress).round()}%…'
                         : 'Guardando…'
                     : isNew
-                        ? 'Guardar perro'
+                        ? 'Guardar can'
                         : 'Guardar cambios',
                 style:
                     const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),

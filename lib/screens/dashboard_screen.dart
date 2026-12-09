@@ -534,7 +534,7 @@ class _ReportRowItem extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
-            // Nombre del perro y fecha del reporte
+            // Nombre del can y fecha del reporte
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,7 +741,7 @@ class _MapBackgroundPainter extends CustomPainter {
 // ============================================================================
 // SECCIÓN EDUCATIVA PARA ESTUDIANTES
 // Muestra datos curiosos sobre el mundo canino y recomendaciones prácticas
-// para la convivencia y cuidado de los perros en el campus universitario.
+// para la convivencia y cuidado de los canes en el campus universitario.
 // ============================================================================
 class _StudentEducationSection extends StatefulWidget {
   const _StudentEducationSection();

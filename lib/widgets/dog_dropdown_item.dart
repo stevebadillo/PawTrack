@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 
-/// Opción visual de perro para los selectores de reportes.
+/// Opción visual de can para los selectores de reportes.
 class DogDropdownItem extends StatelessWidget {
   final Dog dog;
   const DogDropdownItem({super.key, required this.dog});

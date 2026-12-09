@@ -179,7 +179,7 @@ class _MedicalEntryScreenState extends State<MedicalEntryScreen> {
           Navigator.pop(context);
         }
       } else {
-        // Modo retorno de datos para creación de perro
+        // Modo retorno de datos para creación de can
         if (mounted) {
           Navigator.pop(context, entryData);
         }

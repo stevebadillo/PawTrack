@@ -114,8 +114,8 @@ class NotificationsScreen extends StatelessWidget {
                       for (final r in reports) {
                         if (!notifiedReportIds.contains(r.id)) {
                           final dogLabel = r.unidentified
-                              ? 'Perro sin identificar'
-                              : (r.dogName ?? 'Perro');
+                              ? 'Can sin identificar'
+                              : (r.dogName ?? 'Can');
                           if (user.isStaff) {
                             if (r.status == 'pendiente') {
                               items.add(_NotifData(

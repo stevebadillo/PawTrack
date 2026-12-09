@@ -857,7 +857,7 @@ class _ChangeStatusModalState extends State<_ChangeStatusModal> {
       {
         'key': 'resuelto',
         'title': 'Atendida',
-        'subtitle': 'Ya se atendió al perro',
+        'subtitle': 'Ya se atendió al can',
         'color': const Color(0xFF10B981),
       },
     ];
@@ -1199,7 +1199,7 @@ class _ReportSheetState extends State<ReportSheet> {
                     const Text('ACCIONES REALIZADAS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF059669), letterSpacing: 0.5)),
                     const SizedBox(height: 6),
                     Text(
-                      r.staffNote.isNotEmpty ? r.staffNote : 'El personal atendió la incidencia en el campus y el perro se encuentra en buen estado.',
+                      r.staffNote.isNotEmpty ? r.staffNote : 'El personal atendió la incidencia en el campus y el can se encuentra en buen estado.',
                       style: const TextStyle(fontSize: 13, color: Color(0xFF334155), height: 1.35),
                     ),
                     const SizedBox(height: 14),
@@ -1231,7 +1231,7 @@ class _ReportSheetState extends State<ReportSheet> {
               child: Column(
                 children: [
                   _detailRow(
-                    'Estado del perro',
+                    'Estado del can',
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1256,7 +1256,7 @@ class _ReportSheetState extends State<ReportSheet> {
                   ),
                   const Divider(height: 18, color: Color(0xFFF1F5F9)),
                   _detailRow(
-                    'Perro relacionado',
+                    'Can relacionado',
                     Text(r.unidentified ? 'Sin identificar' : (r.dogName ?? 'Sin identificar'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0F2B48))),
                   ),
                   if (user.isStaff && r.reporterName.isNotEmpty) ...[
@@ -1284,7 +1284,7 @@ class _ReportSheetState extends State<ReportSheet> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Text(
-                r.description.isNotEmpty ? r.description : 'Perro herido en una pata',
+                r.description.isNotEmpty ? r.description : 'Can herido en una pata',
                 style: const TextStyle(fontSize: 13.5, color: Color(0xFF334155), height: 1.35),
               ),
             ),

@@ -6,8 +6,8 @@ import 'dog_detail_screen.dart';
 import 'dog_form_screen.dart';
 
 // ============================================================================
-// PANTALLA DE CATÁLOGO DE PERROS (DogsScreen)
-// Lista todos los perros comunitarios registrados en el campus, permite
+// PANTALLA DE CATÁLOGO DE CANES (DogsScreen)
+// Lista todos los canes comunitarios registrados en el campus, permite
 // buscarlos por nombre o rasgos, y da acceso a su ficha médica detallada.
 // ============================================================================
 class DogsScreen extends StatefulWidget {
@@ -18,7 +18,7 @@ class DogsScreen extends StatefulWidget {
 }
 
 class _DogsScreenState extends State<DogsScreen> {
-  // Controlador y texto de búsqueda para filtrar perros en tiempo real
+  // Controlador y texto de búsqueda para filtrar canes en tiempo real
   final _search = TextEditingController();
   String _query = '';
 
@@ -28,7 +28,7 @@ class _DogsScreenState extends State<DogsScreen> {
     super.dispose();
   }
 
-  // Confirma y elimina la ficha de un perro del catálogo (solo para personal)
+  // Confirma y elimina la ficha de un can del catálogo (solo para personal)
   Future<void> _deleteDog(BuildContext context, Dog dog) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -36,7 +36,7 @@ class _DogsScreenState extends State<DogsScreen> {
         icon: const Icon(Icons.delete_outline_rounded),
         title: Text('Eliminar a ${dog.name}?'),
         content: const Text(
-          'Se eliminará su ficha y su historial de vacunas. Los reportes anteriores se conservarán con el nombre del perro.',
+          'Se eliminará su ficha y su historial de vacunas. Los reportes anteriores se conservarán con el nombre del can.',
         ),
         actions: [
           TextButton(
@@ -46,7 +46,7 @@ class _DogsScreenState extends State<DogsScreen> {
           FilledButton.tonal(
             style: FilledButton.styleFrom(foregroundColor: Colors.red.shade800),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar perro'),
+            child: const Text('Eliminar can'),
           ),
         ],
       ),
@@ -104,14 +104,14 @@ class _DogsScreenState extends State<DogsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Perros del campus',
+                      Text('Canes del campus',
                           style: Theme.of(context)
                               .textTheme
                               .headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
                       Text(
-                          '${dogs.length} ${dogs.length == 1 ? 'perro registrado' : 'perros registrados'}',
+                          '${dogs.length} ${dogs.length == 1 ? 'can registrado' : 'canes registrados'}',
                           style: Theme.of(context)
                               .textTheme
                               .bodyMedium
@@ -161,8 +161,8 @@ class _DogsScreenState extends State<DogsScreen> {
                   icon: Icons.pets_rounded,
                   title: 'El catálogo está empezando',
                   message: widget.user.isStaff
-                      ? 'Registra al primer perro para que aparezca en los reportes.'
-                      : 'El personal irá agregando los perros que viven en el campus.',
+                      ? 'Registra al primer can para que aparezca en los reportes.'
+                      : 'El personal irá agregando los canes que viven en el campus.',
                   action: widget.user.isStaff
                       ? FilledButton.icon(
                           onPressed: () => Navigator.push(
@@ -172,7 +172,7 @@ class _DogsScreenState extends State<DogsScreen> {
                             ),
                           ),
                           icon: const Icon(Icons.add),
-                          label: const Text('Registrar primer perro'),
+                          label: const Text('Registrar primer can'),
                         )
                       : null,
                 ),
@@ -259,7 +259,7 @@ class _DogCard extends StatelessWidget {
               ),
               if (canDelete)
                 IconButton.filledTonal(
-                  tooltip: 'Eliminar perro',
+                  tooltip: 'Eliminar can',
                   onPressed: onDelete,
                   style: IconButton.styleFrom(
                     foregroundColor: colors.error,

@@ -331,9 +331,9 @@ class _EditReportScreenState extends State<EditReportScreen> {
           ),
           const SizedBox(height: 22),
 
-          // Estado del perro
+          // Estado del can
           const Text(
-            'Estado del perro',
+            'Estado del can',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0B2545)),
           ),
           const SizedBox(height: 10),

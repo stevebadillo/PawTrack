@@ -313,7 +313,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // Subtítulo descriptivo de la aplicación
               const Text(
-                'Cuidemos juntos a los perros de la ESPOCH',
+                'Cuidemos juntos a los canes de la ESPOCH',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -578,7 +578,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // Subtítulo motivador para el registro en el campus
                 const Text(
-                  'Regístrate para reportar y seguir a los perros del campus.',
+                  'Regístrate para reportar y seguir a los canes del campus.',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

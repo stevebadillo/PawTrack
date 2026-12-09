@@ -183,7 +183,7 @@ class NotificationService {
                 (data['dogName'] ?? data['perroNombre'])?.toString();
             final label = (dogName != null && dogName.isNotEmpty)
                 ? dogName
-                : 'Perro sin identificar';
+                : 'Can sin identificar';
             final desc =
                 (data['description'] ?? data['descripcion'] ?? '').toString();
 
@@ -259,7 +259,7 @@ class NotificationService {
                 (data['dogName'] ?? data['perroNombre'])?.toString();
             final label = (dogName != null && dogName.isNotEmpty)
                 ? dogName
-                : 'Perro sin identificar';
+                : 'Can sin identificar';
             final statusText = switch (newStatus) {
               'en_revision' || 'en_atencion' => 'En revisión',
               'resuelto' => 'Resuelto',

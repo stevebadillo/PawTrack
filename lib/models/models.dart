@@ -30,7 +30,7 @@ class AppUser {
 // ============================================================================
 // MODELO DE CAN COMUNITARIO (Dog)
 // Almacena los datos de identificación, rasgos físicos y estado sanitario
-// de cada perro registrado en el catálogo de la ESPOCH.
+// de cada can registrado en el catálogo de la ESPOCH.
 // ============================================================================
 class BreedPrediction {
   final String id;
@@ -108,7 +108,7 @@ class Dog {
 // ============================================================================
 // MODELO DE ENTRADA MÉDICA (MedicalEntry)
 // Representa una consulta, diagnóstico o tratamiento dentro del historial
-// clínico de un perro.
+// clínico de un can.
 // ============================================================================
 class MedicalEntry {
   final String id;
@@ -154,7 +154,7 @@ class MedicalEntry {
 
 // ============================================================================
 // MODELO DE VACUNA (Vaccine)
-// Registra una vacuna o desparasitación aplicada a un perro y su próxima dosis.
+// Registra una vacuna o desparasitación aplicada a un can y su próxima dosis.
 // ============================================================================
 class Vaccine {
   final String id, name, notes;
@@ -186,7 +186,7 @@ const reportStatuses = ['pendiente', 'en_revision', 'en_atencion', 'resuelto'];
 // ============================================================================
 // MODELO DE REPORTE DE INCIDENCIA (Report)
 // Contiene toda la información de un reporte enviado en el campus: evidencia
-// fotográfica, ubicación GPS, estado del perro, tipo de incidencia y notas.
+// fotográfica, ubicación GPS, estado del can, tipo de incidencia y notas.
 // ============================================================================
 class Report {
   final String id,
@@ -227,7 +227,7 @@ class Report {
     this.breedAnalysis = const [],
   });
 
-  // Verifica si el reporte corresponde a un perro aún no identificado
+  // Verifica si el reporte corresponde a un can aún no identificado
   bool get unidentified => dogId == null && dogName == null;
 
   // Convierte un documento de la colección 'reports' de Firestore en un Report
@@ -356,7 +356,7 @@ class AppNotificationItem {
 
 // ============================================================================
 // MODELO DE ALERTA DE PRÓXIMA VACUNACIÓN (UpcomingVaccineAlert)
-// Combina la información del perro y la vacuna cuya próxima dosis está cercana.
+// Combina la información del can y la vacuna cuya próxima dosis está cercana.
 // ============================================================================
 class UpcomingVaccineAlert {
   final String dogId;

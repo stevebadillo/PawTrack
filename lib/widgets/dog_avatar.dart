@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/avatar_service.dart';
 
-/// Muestra la imagen del perro con este orden de respaldo:
+/// Muestra la imagen del can con este orden de respaldo:
 /// foto real → avatar IA de Cloudflare (si ya se generó) → avatar DiceBear →
 /// ícono de huella (sin conexión). Cada paso se usa si el anterior no existe
 /// o falla al cargar.

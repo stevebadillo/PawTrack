@@ -20,7 +20,7 @@ class DogArScreen extends StatefulWidget {
     final normalized = name.trim().toLowerCase();
     if (normalized == 'arenita') return 'Modelo 2 · Arenita';
     if (normalized == 'perro 1' || normalized == 'perro uno') {
-      return 'Modelo 1 · Perro 1';
+      return 'Modelo 1 · Can 1';
     }
     return null;
   }
@@ -47,9 +47,9 @@ class _DogArScreenState extends State<DogArScreen> {
     final modelLabel = _modelLabel;
     if (modelPath == null || modelLabel == null) {
       return Scaffold(
-        appBar: AppBar(title: Text('${widget.dogName} en 3D')),
+        appBar: AppBar(title: const Text('Vista 3D')),
         body: const Center(
-          child: Text('Este perro todavía no tiene un modelo 3D asignado.'),
+          child: Text('Este can todavía no tiene un modelo 3D asignado.'),
         ),
       );
     }
@@ -57,7 +57,7 @@ class _DogArScreenState extends State<DogArScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Text('${widget.dogName} en 3D'),
+        title: Text('$modelLabel en 3D'),
         backgroundColor: const Color(0xFFF8FAFC),
       ),
       body: Column(
