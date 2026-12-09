@@ -49,7 +49,7 @@ class DogDetailScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo eliminar el perro: $e')),
+          SnackBar(content: Text('No se pudo eliminar el can: $e')),
         );
       }
     }
@@ -144,7 +144,7 @@ class DogDetailScreen extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(),
             body: const Center(
-                child: Text('No se pudo cargar la ficha del perro.')),
+                child: Text('No se pudo cargar la ficha del can.')),
           );
         }
         if (!snap.hasData) {
@@ -183,7 +183,7 @@ class DogDetailScreen extends StatelessWidget {
                       ),
                     ),
                     const Text(
-                      'Ficha del perro',
+                      'Ficha del can',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -195,7 +195,7 @@ class DogDetailScreen extends StatelessWidget {
                       children: [
                         if (user.isStaff)
                           IconButton(
-                            tooltip: 'Eliminar perro',
+                            tooltip: 'Eliminar can',
                             icon: const Icon(Icons.delete_outline_rounded,
                                 color: Color(0xFFDC2626)),
                             onPressed: () => _confirmDogDeletion(context, d),
@@ -608,7 +608,7 @@ class DogDetailScreen extends StatelessWidget {
                       title: 'Registro en PawTrack',
                       description: d.description.isNotEmpty
                           ? d.description
-                          : 'Perro ingresado al catálogo de seguimiento sanitario.',
+                          : 'Can ingresado al catálogo de seguimiento sanitario.',
                     );
                   }
                   return Column(

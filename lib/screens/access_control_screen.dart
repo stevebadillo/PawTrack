@@ -108,9 +108,10 @@ class _AccessControlScreenState extends State<AccessControlScreen> {
                   return user.name.toLowerCase().contains(_filter) ||
                       user.email.toLowerCase().contains(_filter);
                 }).toList();
-                if (users.isEmpty)
+                if (users.isEmpty) {
                   return const Center(
                       child: Text('No hay cuentas para mostrar.'));
+                }
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   itemCount: users.length,

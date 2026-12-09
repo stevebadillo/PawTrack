@@ -222,7 +222,7 @@ class _VaccineFormScreenState extends State<VaccineFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Perro',
+                        'Can',
                         style: TextStyle(
                           color: Color(0xFF64748B),
                           fontSize: 11,

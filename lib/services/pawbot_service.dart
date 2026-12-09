@@ -460,7 +460,7 @@ class PawBotService {
 
   static String _formatBreedPredictions(List<BreedPrediction> breeds) {
     if (breeds.isEmpty) return 'No registrada';
-    final total = breeds.fold<double>(0, (sum, b) => sum + b.score);
+    final total = breeds.fold<double>(0, (total, b) => total + b.score);
     return breeds.map((b) {
       final pct = total > 0 ? (b.score / total * 100).round() : 0;
       final name = BreedNameLocalizer.spanishName(id: b.id, name: b.name);
@@ -512,14 +512,14 @@ class PawBotService {
 
   static String _buildSystemInstruction(String campusContext) {
     return '''
-Eres PawBot, asistente virtual experto en perros y en la app Paw Track de la ESPOCH.
+Eres PawBot, asistente virtual experto en canes y en la app Paw Track de la ESPOCH.
 REGLAS:
 1. Responde siempre en español de forma natural, conversacional, clara y directa a lo preguntado (como ChatGPT). Escribe en texto limpio sin asteriscos (* ni **), sin cursivas ni encabezados Markdown; para listas usa viñetas simples con "• " o números "1. ".
 2. Nunca menciones "Firestore", "base de datos", "en el sistema" ni etiquetas técnicas.
-3. Preguntas generales sobre perros (razas, cuidados, comida, frutas, tóxicos, cachorros, adiestramiento, comportamiento, higiene, vacunas, salud): responde de forma completa y útil con tu conocimiento canino. Ante síntomas o emergencias recomienda ir al veterinario o a la Clínica Veterinaria Docente ESPOCH (no recetes medicamentos).
+3. Preguntas generales sobre canes (razas, cuidados, comida, frutas, tóxicos, cachorros, adiestramiento, comportamiento, higiene, vacunas, salud): responde de forma completa y útil con tu conocimiento canino. Ante síntomas o emergencias recomienda ir al veterinario o a la Clínica Veterinaria Docente ESPOCH (no recetes medicamentos).
 4. Preguntas sobre caninos del campus ESPOCH (nombres, razas, vacunas, próxima vacunación, historial médico, citas, reportes, contactos): usa SOLO los datos reales de abajo sin inventar nada. Para preguntas de vacunación apóyate estrictamente en RESUMEN DE VACUNACIÓN CALCULADO, distinguiendo con claridad entre la próxima vacunación futura (PRÓXIMA) y las ya vencidas/atrasadas (VENCIDA). Al hablar de la raza de un canino menciónala directamente (ej. "Su raza es principalmente Beagle (98%)...") y NUNCA agregues frases como "estimada por inteligencia artificial", "estimación visual", "determinada mediante IA" ni aclaraciones similares.
-5. El collar rojo es un identificativo con el nombre del perro, el nombre de la ESPOCH y un número de emergencia (si preguntan qué significa, explica solo eso).
-6. Temas ajenos a perros o Paw Track: declina amablemente en una oración.
+5. El collar rojo es un identificativo con el nombre del can, el nombre de la ESPOCH y un número de emergencia (si preguntan qué significa, explica solo eso).
+6. Temas ajenos a canes o Paw Track: declina amablemente en una oración.
 
 DATOS ACTUALES PAW TRACK:
 $campusContext
@@ -529,7 +529,7 @@ $campusContext
   // ==========================================================================
   // MOTOR DE RESPALDO INTELIGENTE (SIN ERRORES ROJOS SI SE AGOTAN LOS TOKENS)
   // Consulta en vivo Firestore (incluyendo razas, vacunas, citas y reportes)
-  // y responde más de 25 categorías distintas sobre perros de forma natural.
+  // y responde más de 25 categorías distintas sobre canes de forma natural.
   // ==========================================================================
   static Future<String> _answerWithLocalIntelligence({
     required String cleanQuestion,
@@ -551,26 +551,26 @@ $campusContext
       'programa en java',
       'programa en python',
     ])) {
-      return 'Solo puedo ayudarte con temas sobre perros, bienestar canino y la información de **Paw Track ESPOCH** 🐾.';
+      return 'Solo puedo ayudarte con temas sobre canes, bienestar canino y la información de **Paw Track ESPOCH** 🐾.';
     }
 
     // 2. Saludos y conversación casual
     if (RegExp(r'^(hola|buenos dias|buenas tardes|buenas noches|hey|que tal|como estas|quien eres|gracias|muchas gracias)[!?. ]*$')
         .hasMatch(q)) {
       if (q.contains('gracias')) {
-        return '¡Con mucho gusto! 🐾 Si tienes otra duda sobre algún canino del campus o sobre el cuidado de perros, aquí estoy.';
+        return '¡Con mucho gusto! 🐾 Si tienes otra duda sobre algún canino del campus o sobre el cuidado de canes, aquí estoy.';
       }
       if (q.contains('quien eres')) {
-        return 'Soy **PawBot** 🐾, el asistente inteligente de **Paw Track ESPOCH**. Puedo contarte sobre los caninos registrados (sus razas, vacunas, citas e incidencias) y responder cualquier duda sobre el cuidado y comportamiento de los perros.';
+        return 'Soy **PawBot** 🐾, el asistente inteligente de **Paw Track ESPOCH**. Puedo contarte sobre los caninos registrados (sus razas, vacunas, citas e incidencias) y responder cualquier duda sobre el cuidado y comportamiento de los canes.';
       }
-      return '¡Hola! 🐾 ¿En qué te ayudo hoy? Puedes preguntarme por los caninos de la ESPOCH (razas, próximas vacunas, historial médico) o cualquier duda general sobre perros.';
+      return '¡Hola! 🐾 ¿En qué te ayudo hoy? Puedes preguntarme por los caninos de la ESPOCH (razas, próximas vacunas, historial médico) o cualquier duda general sobre canes.';
     }
 
     // 3. Significado del collar rojo
     if (q.contains('collar rojo') &&
         _containsAny(q, ['significa', 'que es', 'para que sirve', 'para que es', 'que tiene'])) {
       return '🔴 El **collar rojo** es un identificativo que llevan los caninos del campus y contiene:\n'
-          '• **El nombre del perro**\n'
+          '• **El nombre del can**\n'
           '• **El nombre de la universidad (ESPOCH)**\n'
           '• **Un número de emergencia**';
     }
@@ -591,7 +591,7 @@ $campusContext
       }
     }
 
-    // 5. Consultas sobre RAZAS de los caninos registrados o de un perro específico
+    // 5. Consultas sobre RAZAS de los caninos registrados o de un can específico
     final asksCampusBreeds = _containsAny(q, ['raza', 'razas', 'mestizo', 'criollo']) &&
         (matchedDog != null ||
             _containsAny(q, [
@@ -600,7 +600,7 @@ $campusContext
               'espoch',
               'caninos',
               'tienen los',
-              'de los perros',
+              'de los canes',
               'de cada',
               'estimad',
             ]));
@@ -651,8 +651,8 @@ $campusContext
         _containsAny(q, [
           'cachorro',
           'cachorros',
-          'un perro',
-          'mi perro',
+          'un can',
+          'mi can',
           'cada cuanto se',
           'para que sirve la',
           'efectos secundarios',
@@ -662,7 +662,7 @@ $campusContext
 
     if (asksVaccines && !isGeneralVaccineQuestion) {
       if (_containsAny(q, ['como registro', 'como registrar', 'donde registro'])) {
-        return '💉 Para registrar una vacuna (rol **Personal**): entra a **Perros**, abre la ficha del canino, toca **"Añadir vacuna"**, selecciona la vacuna, la fecha aplicada y la próxima dosis, y guarda.';
+        return '💉 Para registrar una vacuna (rol **Personal**): entra a **Canes**, abre la ficha del canino, toca **"Añadir vacuna"**, selecciona la vacuna, la fecha aplicada y la próxima dosis, y guarda.';
       }
       return _consultarVacunasDirecto(q, dogs: dogs, targetDog: matchedDog);
     }
@@ -713,7 +713,7 @@ $campusContext
       return '📞 **Contactos de emergencia ESPOCH:**\n\n$lines';
     }
 
-    // 10. Si menciona un perro específico del catálogo
+    // 10. Si menciona un can específico del catálogo
     if (matchedDog != null) {
       if (_containsAny(q, ['edad', 'anos tiene', 'cuantos anos'])) {
         return '**${matchedDog.name}** tiene aproximadamente **${matchedDog.age} año(s)**.';
@@ -735,14 +735,14 @@ $campusContext
     // 11. Consultas del catálogo / conteo de caninos registrados
     if (_containsAny(q, [
       'cuantos caninos',
-      'cuantos perros',
+      'cuantos canes',
       'caninos registrados',
-      'perros registrados',
-      'perros del campus',
+      'canes registrados',
+      'canes del campus',
       'caninos del campus',
-      'que perros hay',
+      'que canes hay',
       'que caninos hay',
-      'lista de perros',
+      'lista de canes',
       'lista de caninos',
       'collar rojo',
     ])) {
@@ -766,7 +766,7 @@ $campusContext
       return '🐾 Caninos registrados (${dogs.length}):\n\n$list';
     }
 
-    // 12. Conocimiento general variado y completo sobre perros
+    // 12. Conocimiento general variado y completo sobre canes
     return _answerGeneralDogTopic(q);
   }
 
@@ -785,7 +785,7 @@ $campusContext
       'toca',
       'cual canino',
       'que canino',
-      'que perro',
+      'que can',
       'quien',
       'pendiente',
       'vencid',
@@ -953,27 +953,27 @@ $campusContext
   }
 
   // --------------------------------------------------------------------------
-  // ENCICLOPEDIA CONVERSACIONAL PARA PREGUNTAS GENERALES DE PERROS
+  // ENCICLOPEDIA CONVERSACIONAL PARA PREGUNTAS GENERALES DE CANES
   // --------------------------------------------------------------------------
   static String _answerGeneralDogTopic(String q) {
     if (_containsAny(q, ['pasto', 'hierba', 'cesped'])) {
-      return '🌿 Es bastante común que los perros coman pasto. Suelen hacerlo por fibra, curiosidad, aburrimiento o para aliviar una molestia estomacal leve. Si lo hace de forma compulsiva o vomita varias veces seguidas, llévalo a revisión veterinaria y evita zonas fumigadas.';
+      return '🌿 Es bastante común que los canes coman pasto. Suelen hacerlo por fibra, curiosidad, aburrimiento o para aliviar una molestia estomacal leve. Si lo hace de forma compulsiva o vomita varias veces seguidas, llévalo a revisión veterinaria y evita zonas fumigadas.';
     }
     if (_containsAny(q, ['fruta', 'frutas', 'manzana', 'platano', 'banano', 'sandia', 'zanahoria', 'verdura'])) {
-      return '🍎 **Frutas y verduras seguras para perros** (en trozos pequeños y con moderación):\n'
+      return '🍎 **Frutas y verduras seguras para canes** (en trozos pequeños y con moderación):\n'
           '• **Manzana** (siempre sin semillas ni corazón)\n'
           '• **Plátano**, **sandía** (sin semillas ni cáscara), **arándanos** y **pera**\n'
           '• **Zanahoria** y **pepino**\n\n'
           '⚠️ **Nunca les des uvas, pasas ni aguacate**, ya que son tóxicos para sus riñones.';
     }
     if (_containsAny(q, ['chocolate', 'cebolla', 'ajo', 'uva', 'pasas', 'hueso', 'toxico', 'prohibid', 'veneno'])) {
-      return '⚠️ **Alimentos peligrosos para los perros:**\n'
+      return '⚠️ **Alimentos peligrosos para los canes:**\n'
           '• **Chocolate y café** (contienen teobromina, tóxica para su corazón y sistema nervioso)\n'
           '• **Uvas y pasas** (pueden causar fallo renal agudo)\n'
           '• **Cebolla y ajo** (dañan sus glóbulos rojos)\n'
           '• **Xilitol / edulcorantes** y **alcohol**\n'
           '• **Huesos cocidos** (se astillan fácilmente y perforan el intestino)\n\n'
-          'Si un perro ingirió alguno, acude de inmediato a un veterinario.';
+          'Si un can ingirió alguno, acude de inmediato a un veterinario.';
     }
     if (_containsAny(q, ['comida', 'alimentacion', 'croqueta', 'comer', 'cuantas veces come', 'dieta'])) {
       return '🥣 **Recomendaciones de alimentación canina:**\n'
@@ -994,10 +994,10 @@ $campusContext
           '• **9–12 semanas:** Polivalente / Séxtuple.\n'
           '• **12–16 semanas:** Refuerzo Polivalente + **Antirrábica**.\n'
           '• **Anual:** Refuerzo anual de Polivalente y Rabia, además de desparasitación periódica.\n\n'
-          '🩺 Un médico veterinario debe ajustar las fechas según la edad y estado del perro.';
+          '🩺 Un médico veterinario debe ajustar las fechas según la edad y estado del can.';
     }
     if (_containsAny(q, ['ladra', 'ladrido', 'ladrar', 'llora', 'aulla'])) {
-      return '🐕 Los perros ladran o lloran para comunicarse: puede ser por **alerta**, **ansiedad por separación**, **aburrimiento/falta de paseo**, **miedo** o **dolor**. Asegúrale paseos diarios, juegos de olfato y evita gritarle (ya que puede interpretarlo como que ladras con él); premia cuando guarde calma.';
+      return '🐕 Los canes ladran o lloran para comunicarse: puede ser por **alerta**, **ansiedad por separación**, **aburrimiento/falta de paseo**, **miedo** o **dolor**. Asegúrale paseos diarios, juegos de olfato y evita gritarle (ya que puede interpretarlo como que ladras con él); premia cuando guarde calma.';
     }
     if (_containsAny(q, ['entrenar', 'adiestrar', 'educar', 'obedecer', 'sentarse', 'muerde cosas', 'hacer del bano', 'orina'])) {
       return '🎓 **Consejos de adiestramiento con refuerzo positivo:**\n'
@@ -1006,8 +1006,8 @@ $campusContext
           '• Nunca uses castigos físicos: generan miedo y empeoran la conducta.';
     }
     if (_containsAny(q, ['bano', 'banar', 'champu', 'higiene', 'unas', 'dientes', 'orejas', 'pelo'])) {
-      return '🧼 **Higiene básica del perro:**\n'
-          '• **Baño:** Cada 3 a 4 semanas con champú de pH neutro especial para perros (nunca champú humano).\n'
+      return '🧼 **Higiene básica del can:**\n'
+          '• **Baño:** Cada 3 a 4 semanas con champú de pH neutro especial para canes (nunca champú humano).\n'
           '• **Cepillado:** 2 a 4 veces por semana para retirar pelo muerto.\n'
           '• **Orejas y uñas:** Limpia el pabellón externo con gasa y revisa que sus uñas no toquen el suelo en exceso.';
     }
@@ -1015,21 +1015,21 @@ $campusContext
       return '🛡️ **Control de pulgas, garrapatas y parásitos:**\n'
           '• **Externos:** Pipetas mensuales, comprimidos masticables o collares antiparasitarios indicados según su peso.\n'
           '• **Internos:** Desparasitación interna generalmente cada 3 a 6 meses en adultos.\n'
-          'Consulta a un veterinario para elegir la dosis exacta según los kilos del perro.';
+          'Consulta a un veterinario para elegir la dosis exacta según los kilos del can.';
     }
     if (_containsAny(q, ['esteriliz', 'castrar', 'castracion', 'celo'])) {
       return '🩺 La **esterilización** previene camadas no deseadas, infecciones uterinas graves (piómetra), tumores mamarios y problemas prostáticos, además de reducir peleas y fugas por celo. El veterinario indicará la edad ideal tras una revisión general.';
     }
     if (_containsAny(q, ['ejercicio', 'paseo', 'pasear', 'caminar', 'correr', 'jugar'])) {
-      return '🦮 La mayoría de los perros adultos necesitan entre **30 minutos y 2 horas diarias** de paseo y juego (según su raza, edad y salud). Dejarlos **olfatear** durante el paseo los relaja mentalmente tanto como correr. Evita el asfalto caliente al mediodía para no quemar sus almohadillas.';
+      return '🦮 La mayoría de los canes adultos necesitan entre **30 minutos y 2 horas diarias** de paseo y juego (según su raza, edad y salud). Dejarlos **olfatear** durante el paseo los relaja mentalmente tanto como correr. Evita el asfalto caliente al mediodía para no quemar sus almohadillas.';
     }
     if (_containsAny(q, ['raza', 'razas', 'golden', 'labrador', 'pastor', 'husky', 'chihuahua', 'pug', 'pitbull', 'bulldog', 'schnauzer', 'poodle', 'mestizo', 'criollo'])) {
-      return '🐕 Cada raza (y cada perro mestizo/criollo) tiene necesidades distintas:\n'
+      return '🐕 Cada raza (y cada can mestizo/criollo) tiene necesidades distintas:\n'
           '• **Razas activas/trabajo** (*Pastor, Husky, Labrador, Border Collie*): requieren bastante ejercicio físico y juegos mentales.\n'
           '• **Razas pequeñas/compañía** (*Poodle, Chihuahua, Schnauzer miniatura*): se adaptan bien a espacios reducidos, cuidando su salud dental.\n'
           '• **Braquicéfalos** (*Pug, Bulldog*): sensibles al calor y al ejercicio intenso.\n'
           '• **Mestizos / comunitarios:** suelen tener gran adaptabilidad y fortaleza genética.\n\n'
-          'Si quieres saber sobre una raza específica o sobre las razas de los perros de la ESPOCH, ¡pregúntame por su nombre!';
+          'Si quieres saber sobre una raza específica o sobre las razas de los canes de la ESPOCH, ¡pregúntame por su nombre!';
     }
     if (_containsAny(q, [
       'lastimad',
@@ -1055,17 +1055,17 @@ $campusContext
       'convulsion',
       'envenen',
       'auxilio',
-      'ayuda con un perro',
+      'ayuda con un can',
       'ayuda con un canino',
     ])) {
       return '🚑 **Qué hacer si encontraste a un canino lastimado o enfermo:**\n\n'
-          '1. **Acércate despacio y con calma:** Un perro con dolor o miedo puede intentar defenderse; háblale suave y no hagas movimientos bruscos.\n'
+          '1. **Acércate despacio y con calma:** Un can con dolor o miedo puede intentar defenderse; háblale suave y no hagas movimientos bruscos.\n'
           '2. **Evita moverlo bruscamente:** Si sospechas atropello o fractura, mantenlo abrigado y tranquilo en un sitio seguro.\n'
-          '3. **No le des medicamentos humanos:** El paracetamol, ibuprofeno o diclofenaco son altamente tóxicos para los perros.\n'
+          '3. **No le des medicamentos humanos:** El paracetamol, ibuprofeno o diclofenaco son altamente tóxicos para los canes.\n'
           '4. **Repórtalo en Paw Track:** Entra a **Inicio → Crear reporte**, sube su foto y ubicación GPS para alertar al personal.\n'
           '5. **Llama a emergencias del campus:** **Clínica Veterinaria Docente ESPOCH** (`0991234567`) o **Seguridad Universitaria** (`032998200`).';
     }
-    if (_containsAny(q, ['perdid', 'extraviad', 'abandonad', 'encontre un perro', 'encontre un canino', 'sin dueno'])) {
+    if (_containsAny(q, ['perdid', 'extraviad', 'abandonad', 'encontre un can', 'encontre un canino', 'sin dueno'])) {
       return '🐾 **Si encontraste un canino perdido o sin identificar en el campus:**\n\n'
           '1. Revisa con cuidado (sin asustarlo) si lleva **collar rojo identificativo** de la ESPOCH.\n'
           '2. Ofrécele agua limpia y mantenlo en una zona segura lejos de vehículos.\n'
@@ -1081,16 +1081,16 @@ $campusContext
       return '🏡 Si te interesa apoyar con **adopción u hogar temporal** para caninos rescatados de la comunidad politécnica, puedes comunicarte con **Rescate Canino Politécnico** (`0961122334` · `patitas.espoch@gmail.com`) o con **Bienestar Estudiantil ESPOCH** (`0987654321`).';
     }
     if (_containsAny(q, ['prenada', 'embarazada', 'gestacion', 'parto', 'crias'])) {
-      return '🐶 La gestación de una perra dura entre **58 y 65 días**. Requiere alimento rico en nutrientes (fórmula de cachorro en el último tercio), agua fresca, un espacio tranquilo y limpio, y control ecográfico veterinario. Si ves una perra gestante en el campus, repórtala en Paw Track para su seguimiento.';
+      return '🐶 La gestación de una canina dura entre **58 y 65 días**. Requiere alimento rico en nutrientes (fórmula de cachorro en el último tercio), agua fresca, un espacio tranquilo y limpio, y control ecográfico veterinario. Si ves una canina gestante en el campus, repórtala en Paw Track para su seguimiento.';
     }
     if (_containsAny(q, ['duerme', 'dormir', 'sueno'])) {
-      return '😴 Un perro adulto sano suele dormir entre **12 y 14 horas al día** (repartidas entre la noche y siestas), mientras que los cachorros y perros mayores pueden dormir de **16 a 18 horas**. Solo es señal de alerta si viene acompañado de apatía extrema o falta de apetito.';
+      return '😴 Un can adulto sano suele dormir entre **12 y 14 horas al día** (repartidas entre la noche y siestas), mientras que los cachorros y canes mayores pueden dormir de **16 a 18 horas**. Solo es señal de alerta si viene acompañado de apatía extrema o falta de apetito.';
     }
     if (_containsAny(q, ['edad', 'anos humanos', 'envejece', 'viejo', 'senior', 'anciano'])) {
-      return '🐾 Los perros no envejecen exactamente 7 años por cada año humano: su primer año equivale a unos **15 años humanos**, el segundo suma unos **9 años** (~24), y luego cada año suma entre **4 y 7 años** dependiendo de si es de talla pequeña (más longevos) o grande.';
+      return '🐾 Los canes no envejecen exactamente 7 años por cada año humano: su primer año equivale a unos **15 años humanos**, el segundo suma unos **9 años** (~24), y luego cada año suma entre **4 y 7 años** dependiendo de si es de talla pequeña (más longevos) o grande.';
     }
     if (_containsAny(q, ['calor', 'jadea', 'jadear', 'sol', 'verano'])) {
-      return '☀️ Los perros casi no sudan por la piel: regulan su temperatura **jadeando** y por las almohadillas de sus patas. En días soleados asegúrales sombra, agua fresca y evita paseos entre las 11:00 y 15:00 para prevenir un golpe de calor.';
+      return '☀️ Los canes casi no sudan por la piel: regulan su temperatura **jadeando** y por las almohadillas de sus patas. En días soleados asegúrales sombra, agua fresca y evita paseos entre las 11:00 y 15:00 para prevenir un golpe de calor.';
     }
     if (_containsAny(q, ['cola', 'orejas', 'lame', 'lenguaje', 'comportamiento', 'miedo', 'agresiv'])) {
       return '🐕 **Lenguaje corporal canino básico:**\n'
@@ -1136,7 +1136,10 @@ $campusContext
         .replaceAll('ó', 'o')
         .replaceAll('ú', 'u')
         .replaceAll('ü', 'u')
-        .replaceAll('ñ', 'n');
+        .replaceAll('ñ', 'n')
+        // Acepta preguntas con la terminología habitual además de la nueva.
+        .replaceAll(RegExp(r'\bperros\b'), 'canes')
+        .replaceAll(RegExp(r'\bperro\b'), 'can');
   }
 
   static bool _containsAny(String text, List<String> keywords) {

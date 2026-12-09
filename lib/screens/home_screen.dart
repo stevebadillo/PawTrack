@@ -14,7 +14,7 @@ import '../widgets/profile_avatar.dart';
 // ============================================================================
 // PANTALLA CONTENEDORA PRINCIPAL (HomeScreen)
 // Gestiona el menú lateral (Drawer), la barra superior con el rol del usuario
-// y la navegación entre las pestañas de Inicio, Perros, Reportes, Mapa,
+// y la navegación entre las pestañas de Inicio, Canes, Reportes, Mapa,
 // Notificaciones y Configuraciones.
 // ============================================================================
 class HomeScreen extends StatefulWidget {
@@ -212,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                   const SizedBox(height: 8),
-                  // Perros
+                  // Canes
                   _DrawerItem(
                     title: 'Caninos',
                     icon: Icons.pets,

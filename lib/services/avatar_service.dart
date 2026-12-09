@@ -1,6 +1,6 @@
 // ============================================================================
 // SERVICIO DE AVATARES AUTOMÁTICOS (DiceBear)
-// Genera avatares únicos a partir de una "semilla" (uid, id del perro, etc.)
+// Genera avatares únicos a partir de una "semilla" (uid, id del can, etc.)
 // usando la API pública y gratuita de DiceBear: https://www.dicebear.com
 //
 // - No requiere clave de API ni registro.
@@ -31,7 +31,7 @@ class AvatarService {
   /// Estilo por defecto para perfiles de usuario.
   static const String defaultUserStyle = 'critters';
 
-  /// Estilo usado para los perros que todavía no tienen foto.
+  /// Estilo usado para los canes que todavía no tienen foto.
   static const String dogStyle = 'thumbs';
 
   /// Colores de fondo (hex sin '#') en la paleta azul/naranja de PawTrack.
@@ -73,7 +73,7 @@ class AvatarService {
         size: size,
       );
 
-  /// Avatar automático para un perro sin foto. Usa el id del documento como
+  /// Avatar automático para un can sin foto. Usa el id del documento como
   /// semilla, así el avatar no cambia aunque se edite el nombre.
   static String dogAvatarUrl(Dog dog, {int size = 160}) => url(
         style: dogStyle,

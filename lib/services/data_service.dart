@@ -7,7 +7,7 @@ import 'cloudinary_service.dart';
 
 /// Acceso centralizado a las APIs de datos de PawTrack.
 ///
-/// - Cloud Firestore: usuarios, perros, vacunas, reportes y notificaciones.
+/// - Cloud Firestore: usuarios, canes, vacunas, reportes y notificaciones.
 /// - Cloudinary: almacenamiento principal de fotos en la nube (HTTP REST).
 /// - Firebase Storage: almacenamiento de respaldo opcional.
 class DataService {
@@ -132,7 +132,7 @@ class DataService {
   static Stream<Dog> dog(String id) =>
       _db.collection(dogCollection).doc(id).snapshots().map(Dog.fromDoc);
 
-  /// Crea el perro y, opcionalmente, su primer registro médico y su primera
+  /// Crea el can y, opcionalmente, su primer registro médico y su primera
   /// vacuna en una sola operación atómica.
   static Future<String> addDog(
     Map<String, dynamic> data, {
@@ -169,14 +169,14 @@ class DataService {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
-  /// Elimina una entrada médica específica de un perro.
+  /// Elimina una entrada médica específica de un can.
   static Future<void> deleteMedicalEntry(String dogId, String entryId) =>
       _db
           .collection('$dogCollection/$dogId/$medicalCollection')
           .doc(entryId)
           .delete();
 
-  /// Elimina un perro con sus vacunas y su historial médico,
+  /// Elimina un can con sus vacunas y su historial médico,
   /// conservando los reportes antiguos.
   static Future<void> deleteDog(Dog dog) async {
     final dogRef = _db.collection(dogCollection).doc(dog.id);
@@ -238,7 +238,7 @@ class DataService {
         final dogDoc = await _db.collection(dogCollection).doc(dogId).get();
         final dogName = dogDoc.data()?['name'] ??
             dogDoc.data()?['nombre'] ??
-            'Perro del campus';
+            'Can del campus';
         final dateStr =
             '${next.day.toString().padLeft(2, '0')}/${next.month.toString().padLeft(2, '0')}/${next.year}';
         await _db.collection('notificaciones').add({
@@ -257,7 +257,7 @@ class DataService {
     }
   }
 
-  /// Elimina una vacuna específica de un perro.
+  /// Elimina una vacuna específica de un can.
   static Future<void> deleteVaccine(String dogId, String vaccineId) =>
       _db
           .collection('$dogCollection/$dogId/$vaccineCollection')
@@ -288,7 +288,7 @@ class DataService {
               alerts.add(
                 UpcomingVaccineAlert(
                   dogId: dog.id,
-                  dogName: dog.name.isNotEmpty ? dog.name : 'Perro',
+                  dogName: dog.name.isNotEmpty ? dog.name : 'Can',
                   vaccineId: v.id,
                   vaccineName: v.name,
                   nextDate: v.nextDate!,
@@ -333,7 +333,7 @@ class DataService {
     try {
       final dogLabel = (data['dogName'] as String?)?.isNotEmpty == true
           ? data['dogName']
-          : 'Perro sin identificar';
+          : 'Can sin identificar';
       final reporterName = (data['reporterName'] as String?)?.isNotEmpty == true
           ? data['reporterName']
           : 'Estudiante';
@@ -378,7 +378,7 @@ class DataService {
             (rData['reporterId'] ?? rData['usuarioId'])?.toString();
         final dogLabel =
             (rData['dogName'] ?? rData['perroNombre'])?.toString() ??
-                'Perro sin identificar';
+                'Can sin identificar';
         final readableStatus = switch (status) {
           'en_revision' || 'en_atencion' => 'En revisión',
           'resuelto' => 'Resuelto',
@@ -415,7 +415,7 @@ class DataService {
   static Future<void> deleteReport(String id) =>
       _db.collection(reportCollection).doc(id).delete();
 
-  /// Identificación posterior de un perro reportado como no identificado.
+  /// Identificación posterior de un can reportado como no identificado.
   static Future<void> linkReportToDog(String reportId, Dog dog) => _db
       .collection(reportCollection)
       .doc(reportId)
@@ -443,7 +443,7 @@ class DataService {
       phone: '032998200',
       email: 'seguridad@espoch.edu.ec',
       description:
-          'Atención 24/7 para emergencias o perros en riesgo dentro del campus.',
+          'Atención 24/7 para emergencias o canes en riesgo dentro del campus.',
     ),
     Contact(
       id: 'c2',
@@ -452,7 +452,7 @@ class DataService {
       phone: '0991234567',
       email: 'clinica.veterinaria@espoch.edu.ec',
       description:
-          'Atención médica canina, cirugías y vacunas para perros de la comunidad.',
+          'Atención médica canina, cirugías y vacunas para canes de la comunidad.',
     ),
     Contact(
       id: 'c3',
@@ -470,7 +470,7 @@ class DataService {
       phone: '0961122334',
       email: 'patitas.espoch@gmail.com',
       description:
-          'Hogares temporales, alimentación y adopciones de perros comunitarios.',
+          'Hogares temporales, alimentación y adopciones de canes comunitarios.',
     ),
   ];
 

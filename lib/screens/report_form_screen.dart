@@ -16,7 +16,7 @@ import '../widgets/dog_dropdown_item.dart';
 // ============================================================================
 // PANTALLA DE CREACIÓN DE REPORTE (ReportFormScreen)
 // Permite a estudiantes y personal reportar una incidencia canina adjuntando
-// fotografía, estado del perro, tipo de incidencia, descripción y ubicación GPS.
+// fotografía, estado del can, tipo de incidencia, descripción y ubicación GPS.
 // ============================================================================
 class ReportFormScreen extends StatefulWidget {
   final AppUser user;
@@ -39,7 +39,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   List<BreedPrediction> _breedAnalysis = const [];
   String? _locError;
 
-  // Opciones seleccionadas de estado del perro y tipo de incidencia
+  // Opciones seleccionadas de estado del can y tipo de incidencia
   String _dogStatus = 'herido'; // 'estable', 'herido', 'enfermo', 'sin_vida', 'no_se'
   String _incidentType = 'perdido'; // 'perdido', 'agresivo', 'otro'
 
@@ -88,7 +88,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
         final labels = await _labeler.processImage(InputImage.fromFilePath(x.path));
         final isDog = labels.any((label) {
           final name = label.label.toLowerCase();
-          return (name == 'dog' || name == 'perro') && label.confidence >= 0.65;
+          // ML Kit puede devolver la etiqueta en inglés o en español.
+          return (name == 'dog' || name == 'perro' || name == 'can') &&
+              label.confidence >= 0.65;
         });
 
         if (!isDog) {
@@ -269,7 +271,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
             if (_breedAnalysis.isNotEmpty)
               BreedAnalysisCard(breeds: _breedAnalysis),
 
-          // 2. Estado del perro
+          // 2. Estado del can
           const Text(
             'Estado del Can',
             style: TextStyle(
@@ -679,7 +681,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
               const Padding(
                 padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
                 child: Text(
-                  'Elige el perro si lo reconoces.',
+                  'Elige el can si lo reconoces.',
                   style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                 ),
               ),

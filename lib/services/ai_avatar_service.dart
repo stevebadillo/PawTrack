@@ -24,10 +24,10 @@ class AiAvatarService {
 
   static bool usesPhoto(Dog dog) => dog.photoUrl.isNotEmpty;
 
-  /// Solicita una caricatura del perro a Workers AI usando su foto real.
+  /// Solicita una caricatura del can a Workers AI usando su foto real.
   static Future<Uint8List> generate(Dog dog, {http.Client? client}) async {
     if (dog.photoUrl.isEmpty) {
-      throw const AiAvatarException('Este perro todavía no tiene una foto.');
+      throw const AiAvatarException('Este can todavía no tiene una foto.');
     }
     final ownedClient = client ?? http.Client();
     try {
@@ -35,7 +35,7 @@ class AiAvatarService {
           .get(Uri.parse(dog.photoUrl))
           .timeout(const Duration(seconds: 30));
       if (photoResponse.statusCode != 200 || photoResponse.bodyBytes.isEmpty) {
-        throw const AiAvatarException('No se pudo descargar la foto del perro.');
+        throw const AiAvatarException('No se pudo descargar la foto del can.');
       }
       final preparedPhoto = await _resizeReferencePhoto(photoResponse.bodyBytes);
       return await _requestAvatar(
@@ -113,7 +113,7 @@ class AiAvatarService {
   }
 
   /// Workers AI acepta imágenes de referencia menores de 512 × 512 píxeles.
-  /// Se escala proporcionalmente para conservar al perro completo.
+  /// Se escala proporcionalmente para conservar al can completo.
   static Future<Uint8List> _resizeReferencePhoto(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(bytes);
     try {
@@ -153,7 +153,7 @@ class AiAvatarService {
     }
   }
 
-  /// Genera la imagen, la guarda en Cloudinary y actualiza la ficha del perro.
+  /// Genera la imagen, la guarda en Cloudinary y actualiza la ficha del can.
   static Future<String> generateAndSave(Dog dog) async {
     final bytes = await generate(dog);
     final url = await DataService.uploadPhoto(

@@ -4,7 +4,7 @@ import '../models/models.dart';
 import '../services/ai_avatar_service.dart';
 import '../services/avatar_service.dart';
 
-/// Tarjeta de la ficha del perro con su avatar caricatura generado por IA.
+/// Tarjeta de la ficha del can con su avatar caricatura generado por IA.
 /// El personal puede generarlo o regenerarlo; el resto solo lo ve si existe.
 class AiAvatarCard extends StatefulWidget {
   final Dog dog;
@@ -42,7 +42,7 @@ class _AiAvatarCardState extends State<AiAvatarCard> {
     final subtitle = hasAvatar
         ? 'Caricatura generada con Cloudflare AI'
         : fromPhoto
-            ? 'Se generará a partir de la foto del perro.'
+            ? 'Se generará a partir de la foto del can.'
             : 'Se generará con sus rasgos (color, sexo, raza estimada).';
 
     return Container(
