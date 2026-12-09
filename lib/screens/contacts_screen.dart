@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 
 class ContactsScreen extends StatelessWidget {
@@ -340,17 +341,7 @@ class ContactsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D3B73),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.pets, color: Colors.white, size: 20),
-                  ),
-                ),
+                ProfileButton(user: user, size: 42),
               ],
             ),
           ),

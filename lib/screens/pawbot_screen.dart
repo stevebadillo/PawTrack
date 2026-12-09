@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/pawbot_service.dart';
 
 // ============================================================================
@@ -304,6 +305,7 @@ class _PawBotScreenState extends State<PawBotScreen> {
                     color: Color(0xFF64748B),
                   ),
                 ),
+                ProfileButton(user: widget.user, size: 40),
               ],
             ),
           ),

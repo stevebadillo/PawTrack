@@ -201,7 +201,7 @@ class Report {
   final bool dogDeleted;
   final double lat, lng;
   final DateTime createdAt;
-  final String dogStatus; // 'con_vida', 'herido', 'sin_vida', 'no_se'
+  final String dogStatus; // 'estable', 'herido', 'enfermo', 'sin_vida', 'no_se'
   final String incidentType; // 'perdido', 'agresivo', 'otro'
   final List<String> photos; // Lista de fotos en base64 o URL
   final List<BreedPrediction> breedAnalysis;
@@ -260,7 +260,10 @@ class Report {
       dogId: m['dogId'] ?? m['perroId'],
       dogName: m['dogName'] ?? m['perroNombre'],
       dogDeleted: m['dogDeleted'] ?? false,
-      dogStatus: m['dogStatus'] ?? m['estadoPerro'] ?? 'herido',
+      // Los reportes antiguos guardaban 'con_vida'; ahora se llama 'estable'.
+      dogStatus: (m['dogStatus'] ?? m['estadoPerro'] ?? 'herido') == 'con_vida'
+          ? 'estable'
+          : (m['dogStatus'] ?? m['estadoPerro'] ?? 'herido'),
       incidentType: m['incidentType'] ?? m['tipoIncidencia'] ?? m['tipo'] ?? 'perdido',
       photos: parsedPhotos,
       breedAnalysis: (m['breedAnalysis'] as List?)

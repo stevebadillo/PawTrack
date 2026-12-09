@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 
 class AccessControlScreen extends StatefulWidget {
@@ -68,7 +69,15 @@ class _AccessControlScreenState extends State<AccessControlScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Control de accesos')),
+      appBar: AppBar(
+        title: const Text('Control de accesos'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: ProfileButton(user: widget.user, size: 36),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(

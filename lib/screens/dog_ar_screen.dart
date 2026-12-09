@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 class DogArScreen extends StatefulWidget {
   final String dogName;
 
-  const DogArScreen({super.key, required this.dogName});
+  final AppUser? user; // Para mostrar el botón de perfil
+  const DogArScreen({super.key, required this.dogName, this.user});
 
   static String? modelAssetForDog(String name) {
     final normalized = name.trim().toLowerCase();
@@ -59,6 +63,13 @@ class _DogArScreenState extends State<DogArScreen> {
       appBar: AppBar(
         title: Text('${widget.dogName} en 3D'),
         backgroundColor: const Color(0xFFF8FAFC),
+        actions: [
+          if (widget.user != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: ProfileButton(user: widget.user!, size: 36),
+            ),
+        ],
       ),
       body: Column(
         children: [

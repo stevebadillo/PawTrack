@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -98,6 +99,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 10),
+                ProfileButton(user: widget.user, size: 42),
               ],
             ),
           ),

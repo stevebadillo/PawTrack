@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 import '../services/location_service.dart';
 import '../services/breed_analysis_service.dart';
@@ -39,7 +40,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   String? _locError;
 
   // Opciones seleccionadas de estado del perro y tipo de incidencia
-  String _dogStatus = 'herido'; // 'con_vida', 'herido', 'sin_vida', 'no_se'
+  String _dogStatus = 'herido'; // 'estable', 'herido', 'enfermo', 'sin_vida', 'no_se'
   String _incidentType = 'perdido'; // 'perdido', 'agresivo', 'otro'
 
   @override
@@ -244,21 +245,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                   ),
                 ),
                 // Top right Paw badge -> Lleva al inicio
-                InkWell(
-                  onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF0D3B73),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: Icon(Icons.pets, color: Colors.white, size: 18),
-                    ),
-                  ),
-                ),
+                ProfileButton(user: widget.user, size: 38),
               ],
             ),
           ),
@@ -284,7 +271,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
 
           // 2. Estado del perro
           const Text(
-            'Estado del perro',
+            'Estado del Can',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
@@ -516,8 +503,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
 
   Widget _buildDogStatusOptions() {
     final options = [
-      {'key': 'con_vida', 'label': 'Con vida', 'icon': Icons.favorite, 'color': const Color(0xFF10B981)},
+      {'key': 'estable', 'label': 'Estable', 'icon': Icons.favorite, 'color': const Color(0xFF10B981)},
       {'key': 'herido', 'label': 'Herido', 'icon': Icons.add, 'color': const Color(0xFFF97316)},
+      {'key': 'enfermo', 'label': 'Enfermo', 'icon': Icons.sick, 'color': const Color(0xFF8B5CF6)},
       {'key': 'sin_vida', 'label': 'Sin vida', 'icon': Icons.close, 'color': const Color(0xFF64748B)},
       {'key': 'no_se', 'label': 'No sé', 'icon': Icons.help_outline, 'color': const Color(0xFF64748B)},
     ];
@@ -532,7 +520,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
 
         return Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
             child: InkWell(
               onTap: () => setState(() => _dogStatus = key),
               borderRadius: BorderRadius.circular(16),

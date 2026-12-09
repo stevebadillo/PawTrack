@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 import '../utils/incident_types.dart';
 import '../widgets/breed_analysis_card.dart';
@@ -1131,6 +1132,8 @@ class _ReportSheetState extends State<ReportSheet> {
                     color: Color(0xFF0F2B48),
                   ),
                 ),
+                const Spacer(),
+                ProfileButton(user: user, size: 40),
               ],
             ),
             const SizedBox(height: 18),
@@ -1231,14 +1234,16 @@ class _ReportSheetState extends State<ReportSheet> {
               child: Column(
                 children: [
                   _detailRow(
-                    'Estado del perro',
+                    'Estado del Can',
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.circle, color: Color(0xFFF59E0B), size: 8),
                         const SizedBox(width: 6),
                         Text(
-                          r.dogStatus.isNotEmpty ? r.dogStatus.replaceAll('_', ' ').capitalize() : 'Herido',
+                          r.dogStatus == 'no_se'
+                              ? 'No sé'
+                              : r.dogStatus.isNotEmpty ? r.dogStatus.replaceAll('_', ' ').capitalize() : 'Herido',
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0B2545)),
                         ),
                       ],

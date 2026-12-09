@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 
 class VaccineFormScreen extends StatefulWidget {
   final Dog? dog;
   final String? dogName;
-  const VaccineFormScreen({super.key, this.dog, this.dogName});
+  final AppUser? user; // Para mostrar el botón de perfil
+  const VaccineFormScreen({super.key, this.dog, this.dogName, this.user});
 
   @override
   State<VaccineFormScreen> createState() => _VaccineFormScreenState();
@@ -181,7 +183,9 @@ class _VaccineFormScreenState extends State<VaccineFormScreen> {
                     color: Color(0xFF06397b),
                   ),
                 ),
-                const SizedBox(width: 42),
+                widget.user != null
+                    ? ProfileButton(user: widget.user!, size: 38)
+                    : const SizedBox(width: 42),
               ],
             ),
           ),

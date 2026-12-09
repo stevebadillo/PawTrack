@@ -820,7 +820,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
-          onPressed: AuthService.logout,
+          onPressed: () {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            AuthService.logout();
+          },
           icon: const Icon(Icons.logout_rounded),
           label: const Text(
             'Cerrar sesión',

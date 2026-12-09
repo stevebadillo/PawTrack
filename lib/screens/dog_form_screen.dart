@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 import '../services/breed_analysis_service.dart';
 import '../widgets/breed_analysis_card.dart';
@@ -138,7 +139,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (_) => MedicalEntryScreen(dogName: _name.text.trim()),
+        builder: (_) => MedicalEntryScreen(dogName: _name.text.trim(), user: widget.user),
       ),
     );
     if (result != null && mounted) {
@@ -151,7 +152,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (_) => VaccineFormScreen(dogName: _name.text.trim()),
+        builder: (_) => VaccineFormScreen(dogName: _name.text.trim(), user: widget.user),
       ),
     );
     if (result != null && mounted) {
@@ -334,6 +335,8 @@ class _DogFormScreenState extends State<DogFormScreen> {
                     color: Color(0xFF0F2B48),
                   ),
                 ),
+                const Spacer(),
+                ProfileButton(user: widget.user, size: 38),
               ],
             ),
           ),

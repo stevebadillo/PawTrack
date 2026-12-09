@@ -214,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 8),
                   // Perros
                   _DrawerItem(
-                    title: 'Perros',
+                    title: 'Caninos',
                     icon: Icons.pets,
                     isActive: _tab == 1,
                     onTap: () {

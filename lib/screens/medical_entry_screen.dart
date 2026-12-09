@@ -3,12 +3,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 
 class MedicalEntryScreen extends StatefulWidget {
   final Dog? dog;
   final String? dogName;
-  const MedicalEntryScreen({super.key, this.dog, this.dogName});
+  final AppUser? user; // Para mostrar el botón de perfil
+  const MedicalEntryScreen({super.key, this.dog, this.dogName, this.user});
 
   @override
   State<MedicalEntryScreen> createState() => _MedicalEntryScreenState();
@@ -230,7 +232,9 @@ class _MedicalEntryScreenState extends State<MedicalEntryScreen> {
                     color: Color(0xFF06397b),
                   ),
                 ),
-                const SizedBox(width: 42),
+                widget.user != null
+                    ? ProfileButton(user: widget.user!, size: 38)
+                    : const SizedBox(width: 42),
               ],
             ),
           ),

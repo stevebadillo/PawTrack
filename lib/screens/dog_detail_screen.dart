@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/models.dart';
+import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 import '../widgets/breed_analysis_card.dart';
 import '../widgets/ai_avatar_card.dart';
@@ -189,15 +190,19 @@ class DogDetailScreen extends StatelessWidget {
                         color: Color(0xFF06397b),
                       ),
                     ),
-                    if (user.isStaff)
-                      IconButton(
-                        tooltip: 'Eliminar perro',
-                        icon: const Icon(Icons.delete_outline_rounded,
-                            color: Color(0xFFDC2626)),
-                        onPressed: () => _confirmDogDeletion(context, d),
-                      )
-                    else
-                      const SizedBox(width: 42),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (user.isStaff)
+                          IconButton(
+                            tooltip: 'Eliminar perro',
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                color: Color(0xFFDC2626)),
+                            onPressed: () => _confirmDogDeletion(context, d),
+                          ),
+                        ProfileButton(user: user, size: 38),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -326,7 +331,7 @@ class DogDetailScreen extends StatelessWidget {
                     onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => DogArScreen(dogName: d.name),
+                        builder: (_) => DogArScreen(dogName: d.name, user: user),
                       ),
                     ),
                     icon: const Icon(Icons.view_in_ar_outlined, size: 20),
@@ -418,7 +423,7 @@ class DogDetailScreen extends StatelessWidget {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => VaccineFormScreen(dog: d),
+                          builder: (_) => VaccineFormScreen(dog: d, user: user),
                         ),
                       ),
                       icon: const Icon(Icons.add, size: 16),
@@ -572,7 +577,7 @@ class DogDetailScreen extends StatelessWidget {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => MedicalEntryScreen(dog: d),
+                          builder: (_) => MedicalEntryScreen(dog: d, user: user),
                         ),
                       ),
                       icon: const Icon(Icons.add, size: 16),
