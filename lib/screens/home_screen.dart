@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           DogsScreen(user: user),
           ReportsScreen(user: user),
-          MapScreen(user: user),
+          MapScreen(user: user, isActive: _tab == 3),
           NotificationsScreen(user: user),
           SettingsScreen(user: user),
         ];

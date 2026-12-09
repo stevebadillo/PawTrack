@@ -25,4 +25,12 @@ class LocationService {
     // 3. Devuelve la posición GPS actual del usuario
     return Geolocator.getCurrentPosition();
   }
+
+  /// Sigue cambios mientras la pantalla del mapa está visible.
+  static Stream<Position> watch() => Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        ),
+      );
 }
