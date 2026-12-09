@@ -1173,8 +1173,13 @@ class _CampusPulseCardState extends State<_CampusPulseCard>
 
   @override
   Widget build(BuildContext context) {
-    final active = widget.reports.where((r) => r.status != 'resuelto').length;
-    final resolved = widget.reports.length - active;
+    final pending =
+        widget.reports.where((r) => r.status == 'pendiente').length;
+    final inProgress = widget.reports
+        .where((r) => r.status == 'en_revision' || r.status == 'en_atencion')
+        .length;
+    final resolved = widget.reports.where((r) => r.status == 'resuelto').length;
+    final active = pending + inProgress;
     final progress =
         widget.reports.isEmpty ? 0.0 : resolved / widget.reports.length;
     final title = widget.isStaff ? 'Pulso del campus' : 'Tu seguimiento';
@@ -1380,6 +1385,31 @@ class _CampusPulseCardState extends State<_CampusPulseCard>
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      Container(
+                        height: 1,
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _PulseStage(
+                            label: 'Pendientes',
+                            count: pending,
+                            color: const Color(0xFFFFC875),
+                          ),
+                          _PulseStage(
+                            label: 'En proceso',
+                            count: inProgress,
+                            color: const Color(0xFF83BFFF),
+                          ),
+                          _PulseStage(
+                            label: 'Resueltos',
+                            count: resolved,
+                            color: const Color(0xFF75F0D0),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -1466,6 +1496,61 @@ class _PulseRadarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PulseRadarPainter oldDelegate) =>
       oldDelegate.progress != progress;
+}
+
+class _PulseStage extends StatelessWidget {
+  final String label;
+  final int count;
+  final Color color;
+
+  const _PulseStage({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 14,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFFB7C9DD),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _PulseBackdropPainter extends CustomPainter {
