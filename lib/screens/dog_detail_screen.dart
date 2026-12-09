@@ -313,7 +313,8 @@ class DogDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              SizedBox(
+              if (DogArScreen.modelAssetForDog(d.name) != null)
+                SizedBox(
                   height: 50,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(

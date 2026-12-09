@@ -7,19 +7,31 @@ class DogArScreen extends StatefulWidget {
 
   const DogArScreen({super.key, required this.dogName});
 
+  static String? modelAssetForDog(String name) {
+    final normalized = name.trim().toLowerCase();
+    if (normalized == 'arenita') return 'assets/models/golden_retriever.glb';
+    if (normalized == 'perro 1' || normalized == 'perro uno') {
+      return 'assets/models/kurt.glb';
+    }
+    return null;
+  }
+
+  static String? modelLabelForDog(String name) {
+    final normalized = name.trim().toLowerCase();
+    if (normalized == 'arenita') return 'Modelo 2 · Arenita';
+    if (normalized == 'perro 1' || normalized == 'perro uno') {
+      return 'Modelo 1 · Perro 1';
+    }
+    return null;
+  }
+
   @override
   State<DogArScreen> createState() => _DogArScreenState();
 }
 
 class _DogArScreenState extends State<DogArScreen> {
-  // Modelo 1: perro uno. Modelo 2: Arenita.
-  String get _normalizedDogName => widget.dogName.trim().toLowerCase();
-  bool get _isArenita => _normalizedDogName.contains('arenita');
-  String get _modelPath => _isArenita
-      ? 'assets/models/golden_retriever.glb'
-      : 'assets/models/kurt.glb';
-  String get _modelLabel =>
-      _isArenita ? 'Modelo 2 · Arenita' : 'Modelo 1 · Perro 1';
+  String? get _modelPath => DogArScreen.modelAssetForDog(widget.dogName);
+  String? get _modelLabel => DogArScreen.modelLabelForDog(widget.dogName);
 
   bool _playing = true;
 
@@ -31,6 +43,17 @@ class _DogArScreenState extends State<DogArScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final modelPath = _modelPath;
+    final modelLabel = _modelLabel;
+    if (modelPath == null || modelLabel == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text('${widget.dogName} en 3D')),
+        body: const Center(
+          child: Text('Este perro todavía no tiene un modelo 3D asignado.'),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -45,7 +68,7 @@ class _DogArScreenState extends State<DogArScreen> {
               alignment: Alignment.centerLeft,
               child: Chip(
                 avatar: const Icon(Icons.pets, size: 18),
-                label: Text(_modelLabel),
+                label: Text(modelLabel),
                 visualDensity: VisualDensity.compact,
               ),
             ),
@@ -53,8 +76,8 @@ class _DogArScreenState extends State<DogArScreen> {
           Expanded(
             child: ModelViewer(
               key: ValueKey('${widget.dogName}-$_playing'),
-              src: _modelPath,
-              alt: '$_modelLabel en 3D',
+              src: modelPath,
+              alt: '$modelLabel en 3D',
               ar: true,
               arModes: _arModes,
               autoRotate: true,
