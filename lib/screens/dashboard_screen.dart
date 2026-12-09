@@ -110,10 +110,12 @@ class DashboardScreen extends StatelessWidget {
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.22),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.22),
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.3),
+                                        color:
+                                            Colors.white.withValues(alpha: 0.3),
                                         width: 1,
                                       ),
                                     ),
@@ -230,12 +232,19 @@ class DashboardScreen extends StatelessWidget {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => ContactsScreen(user: user)),
+                          builder: (_) => ContactsScreen(user: user)),
                     ),
                     backgroundWidget: const _ContactsCardBackground(),
                   ),
                 ),
               ],
+            ),
+
+            const SizedBox(height: 16),
+            _CampusPulseCard(
+              reports: reports,
+              isStaff: user.isStaff,
+              onTap: () => onOpenTab(2),
             ),
 
             // Tarjeta de Calendario (Exclusiva para el rol de Personal)
@@ -248,8 +257,6 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ],
-           
-
 
             const SizedBox(height: 24),
 
@@ -279,7 +286,8 @@ class DashboardScreen extends StatelessWidget {
                   ),
                   child: const Text(
                     'Ver todo',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                   ),
                 ),
               ],
@@ -295,11 +303,13 @@ class DashboardScreen extends StatelessWidget {
               ),
               child: reports.isEmpty
                   ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+                      padding:
+                          EdgeInsets.symmetric(vertical: 36, horizontal: 20),
                       child: Center(
                         child: Text(
                           'No hay actividad reciente registrada.',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                          style:
+                              TextStyle(color: Color(0xFF64748B), fontSize: 13),
                         ),
                       ),
                     )
@@ -321,7 +331,8 @@ class DashboardScreen extends StatelessWidget {
                             context: context,
                             isScrollControlled: true,
                             useSafeArea: true,
-                            backgroundColor: Theme.of(context).colorScheme.surface,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.surface,
                             builder: (_) => ReportSheet(report: r, user: user),
                           ),
                         );
@@ -501,13 +512,14 @@ class _ReportRowItem extends StatelessWidget {
     final pillColor = isResolved
         ? const Color(0xFF15803D)
         : (isInReview ? const Color(0xFFB45309) : const Color(0xFFDC2626));
-    final pillText = isResolved
-        ? 'Resuelto'
-        : (isInReview ? 'En revisión' : 'Pendiente');
+    final pillText =
+        isResolved ? 'Resuelto' : (isInReview ? 'En revisión' : 'Pendiente');
 
     final title = report.unidentified
         ? 'Sin identificar'
-        : (report.dogName?.isNotEmpty == true ? report.dogName! : 'Sin identificar');
+        : (report.dogName?.isNotEmpty == true
+            ? report.dogName!
+            : 'Sin identificar');
 
     return InkWell(
       onTap: onTap,
@@ -698,8 +710,11 @@ class _MapBackgroundPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     // Green zone at the bottom-right
-    final greenRect = Rect.fromLTWH(size.width * 0.55, size.height * 0.45, size.width * 0.45, size.height * 0.55);
-    canvas.drawRRect(RRect.fromRectAndRadius(greenRect, const Radius.circular(8)), campusPaint);
+    final greenRect = Rect.fromLTWH(size.width * 0.55, size.height * 0.45,
+        size.width * 0.45, size.height * 0.55);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(greenRect, const Radius.circular(8)),
+        campusPaint);
 
     // Roads
     final roadPath = Path();
@@ -714,7 +729,8 @@ class _MapBackgroundPainter extends CustomPainter {
 
     // Small blue location dot on the road
     final dotPaint = Paint()..color = const Color(0xFF1E5BB0);
-    canvas.drawCircle(Offset(size.width * 0.46, size.height * 0.47), 3.5, dotPaint);
+    canvas.drawCircle(
+        Offset(size.width * 0.46, size.height * 0.47), 3.5, dotPaint);
 
     // Orange location pin marker
     final pinX = size.width * 0.73;
@@ -1064,7 +1080,6 @@ class _StudentEducationSectionState extends State<_StudentEducationSection> {
   }
 }
 
-
 class _ContactsCardBackground extends StatelessWidget {
   const _ContactsCardBackground();
 
@@ -1127,6 +1142,360 @@ class _HeroRipplePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+/// Panel animado de actividad con cifras tomadas del flujo real de reportes.
+class _CampusPulseCard extends StatefulWidget {
+  final List<Report> reports;
+  final bool isStaff;
+  final VoidCallback onTap;
+
+  const _CampusPulseCard({
+    required this.reports,
+    required this.isStaff,
+    required this.onTap,
+  });
+
+  @override
+  State<_CampusPulseCard> createState() => _CampusPulseCardState();
+}
+
+class _CampusPulseCardState extends State<_CampusPulseCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _radar = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _radar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.reports.where((r) => r.status != 'resuelto').length;
+    final resolved = widget.reports.length - active;
+    final progress =
+        widget.reports.isEmpty ? 0.0 : resolved / widget.reports.length;
+    final title = widget.isStaff ? 'Pulso del campus' : 'Tu seguimiento';
+    final subtitle = active == 0
+        ? 'Todo al día'
+        : '$active ${active == 1 ? 'caso' : 'casos'} por atender';
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF071D38), Color(0xFF0D3B73), Color(0xFF14558A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D3B73).withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _radar,
+                      builder: (context, _) => CustomPaint(
+                        painter: _PulseBackdropPainter(_radar.value),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 17),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.radar_rounded,
+                              size: 17, color: Color(0xFF75F0D0)),
+                          const SizedBox(width: 7),
+                          Text(
+                            title.toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
+                              letterSpacing: 1.15,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF75F0D0)
+                                  .withValues(alpha: 0.13),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: const Color(0xFF75F0D0)
+                                    .withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF75F0D0),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                const Text(
+                                  'EN VIVO',
+                                  style: TextStyle(
+                                    color: Color(0xFFB7F8E9),
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 13),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 116,
+                            height: 116,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                CustomPaint(
+                                  size: const Size.square(116),
+                                  painter: _PulseRadarPainter(
+                                    animation: _radar,
+                                    progress: progress,
+                                  ),
+                                ),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$active',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 34,
+                                        height: 1,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -1.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'ABIERTOS',
+                                      style: TextStyle(
+                                        color: Color(0xFFB7C9DD),
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 17),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    height: 1.18,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                Text(
+                                  '$resolved de ${widget.reports.length} resueltos',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFFB7C9DD),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: LinearProgressIndicator(
+                                    value: progress,
+                                    minHeight: 5,
+                                    backgroundColor:
+                                        Colors.white.withValues(alpha: 0.15),
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                      Color(0xFF75F0D0),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                const Row(
+                                  children: [
+                                    Text(
+                                      'Abrir reportes',
+                                      style: TextStyle(
+                                        color: Color(0xFF75F0D0),
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Icon(Icons.arrow_forward_rounded,
+                                        size: 14, color: Color(0xFF75F0D0)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PulseRadarPainter extends CustomPainter {
+  final Animation<double> animation;
+  final double progress;
+
+  _PulseRadarPainter({required this.animation, required this.progress})
+      : super(repaint: animation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2 - 4;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..color = Colors.white.withValues(alpha: 0.045),
+    );
+
+    final sweepShader = SweepGradient(
+      colors: [
+        Colors.transparent,
+        Colors.transparent,
+        Color(0x5575F0D0),
+        Colors.transparent,
+      ],
+      stops: [0, 0.67, 0.77, 1],
+      transform: GradientRotation(animation.value * 6.28318),
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..shader = sweepShader.createShader(bounds),
+    );
+
+    final ringPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.17)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    for (final factor in [0.32, 0.58, 0.84]) {
+      canvas.drawCircle(center, radius * factor, ringPaint);
+    }
+
+    final axisPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.11)
+      ..strokeWidth = 0.7;
+    canvas.drawLine(Offset(center.dx, center.dy - radius),
+        Offset(center.dx, center.dy + radius), axisPaint);
+    canvas.drawLine(Offset(center.dx - radius, center.dy),
+        Offset(center.dx + radius, center.dy), axisPaint);
+
+    final progressPaint = Paint()
+      ..color = const Color(0xFF75F0D0)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      bounds.deflate(1),
+      -1.5708,
+      6.28318 * progress.clamp(0.0, 1.0).toDouble(),
+      false,
+      progressPaint,
+    );
+
+    canvas.drawCircle(
+      center,
+      2.1,
+      Paint()..color = const Color(0xFF75F0D0),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PulseRadarPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _PulseBackdropPainter extends CustomPainter {
+  final double phase;
+  const _PulseBackdropPainter(this.phase);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glowCenter =
+        Offset(size.width * (0.2 + phase * 0.6), size.height * 0.2);
+    final glowRect =
+        Rect.fromCircle(center: glowCenter, radius: size.height * 0.8);
+    canvas.drawCircle(
+      glowCenter,
+      size.height * 0.8,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFF75F0D0).withValues(alpha: 0.10),
+            const Color(0xFF75F0D0).withValues(alpha: 0),
+          ],
+        ).createShader(glowRect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PulseBackdropPainter oldDelegate) =>
+      oldDelegate.phase != phase;
+}
+
 // Tarjeta de acceso rápido al Calendario (Personal)
 class _CalendarQuickCard extends StatelessWidget {
   final VoidCallback onTap;
@@ -1167,7 +1536,8 @@ class _CalendarQuickCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Row(
                     children: [
                       Container(
@@ -1177,7 +1547,8 @@ class _CalendarQuickCard extends StatelessWidget {
                           color: const Color(0xFF0D3B73),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 22),
+                        child: const Icon(Icons.calendar_month_rounded,
+                            color: Colors.white, size: 22),
                       ),
                       const SizedBox(width: 16),
                       const Expanded(
@@ -1194,11 +1565,11 @@ class _CalendarQuickCard extends StatelessWidget {
                               ),
                             ),
                             SizedBox(height: 2),
-                          
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+                      const Icon(Icons.chevron_right_rounded,
+                          color: Color(0xFF94A3B8)),
                     ],
                   ),
                 ),
@@ -1210,4 +1581,3 @@ class _CalendarQuickCard extends StatelessWidget {
     );
   }
 }
-
