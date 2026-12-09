@@ -12,15 +12,15 @@ class DogArScreen extends StatefulWidget {
 }
 
 class _DogArScreenState extends State<DogArScreen> {
-  static const _models = <String, String>{
-    'Kurt': 'assets/models/kurt.glb',
-    'Golden retriever': 'assets/models/golden_retriever.glb',
-  };
+  // Modelo 1: perro uno. Modelo 2: Arenita.
+  String get _normalizedDogName => widget.dogName.trim().toLowerCase();
+  bool get _isArenita => _normalizedDogName.contains('arenita');
+  String get _modelPath => _isArenita
+      ? 'assets/models/golden_retriever.glb'
+      : 'assets/models/kurt.glb';
+  String get _modelLabel =>
+      _isArenita ? 'Modelo 2 · Arenita' : 'Modelo 1 · Perro 1';
 
-  late String _selectedModel =
-      widget.dogName.toLowerCase().contains('golden')
-          ? 'Golden retriever'
-          : 'Kurt';
   bool _playing = true;
 
   List<String> get _arModes => switch (defaultTargetPlatform) {
@@ -31,46 +31,30 @@ class _DogArScreenState extends State<DogArScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final modelPath = _models[_selectedModel]!;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Text('$_selectedModel en 3D'),
+        title: Text('${widget.dogName} en 3D'),
         backgroundColor: const Color(0xFFF8FAFC),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: [
-                const Text('Modelo',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'Kurt', label: Text('Kurt')),
-                      ButtonSegment(
-                        value: 'Golden retriever',
-                        label: Text('Golden'),
-                      ),
-                    ],
-                    selected: {_selectedModel},
-                    onSelectionChanged: (selection) => setState(() {
-                      _selectedModel = selection.first;
-                      _playing = true;
-                    }),
-                  ),
-                ),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                avatar: const Icon(Icons.pets, size: 18),
+                label: Text(_modelLabel),
+                visualDensity: VisualDensity.compact,
+              ),
             ),
           ),
           Expanded(
             child: ModelViewer(
-              key: ValueKey('$_selectedModel-$_playing'),
-              src: modelPath,
-              alt: 'Modelo 3D animado de $_selectedModel',
+              key: ValueKey('${widget.dogName}-$_playing'),
+              src: _modelPath,
+              alt: '$_modelLabel en 3D',
               ar: true,
               arModes: _arModes,
               autoRotate: true,
