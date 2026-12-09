@@ -111,6 +111,24 @@ class DataService {
       .snapshots()
       .map((s) => s.docs.map(Dog.fromDoc).toList());
 
+  /// Lista las cuentas para que el personal gestione sus roles.
+  static Stream<List<AppUser>> users() => _db
+      .collection('usuarios')
+      .snapshots()
+      .map((snapshot) {
+        final users = snapshot.docs.map(AppUser.fromDoc).toList();
+        users.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        return users;
+      });
+
+  /// Firestore Rules valida que quien llama sea personal y gestione a otro.
+  static Future<void> setUserRole(String uid, String role) {
+    if (role != 'estudiante' && role != 'personal') {
+      throw ArgumentError.value(role, 'role', 'Rol no válido');
+    }
+    return _db.collection('usuarios').doc(uid).update({'role': role});
+  }
+
   static Stream<Dog> dog(String id) =>
       _db.collection(dogCollection).doc(id).snapshots().map(Dog.fromDoc);
 

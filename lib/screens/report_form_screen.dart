@@ -10,6 +10,7 @@ import '../services/location_service.dart';
 import '../services/breed_analysis_service.dart';
 import '../utils/incident_types.dart';
 import '../widgets/breed_analysis_card.dart';
+import '../widgets/dog_dropdown_item.dart';
 
 // ============================================================================
 // PANTALLA DE CREACIÓN DE REPORTE (ReportFormScreen)
@@ -680,16 +681,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                       for (final d in dogs)
                         DropdownMenuItem<Dog?>(
                           value: d,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.pets, size: 20, color: Color(0xFF0D3B73)),
-                              const SizedBox(width: 10),
-                              Text(
-                                d.name,
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0F2B48)),
-                              ),
-                            ],
-                          ),
+                          child: DogDropdownItem(dog: d),
                         ),
                     ],
                     onChanged: (v) => setState(() => _dog = v),

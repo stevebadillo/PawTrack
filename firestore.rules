@@ -17,7 +17,12 @@ service cloud.firestore {
             get(/databases/$(db)/documents/users/$(uid)).data.role
         )
       );
-      allow update: if request.auth.uid == uid && request.resource.data.role == resource.data.role;
+      allow update: if (request.auth.uid == uid &&
+          request.resource.data.role == resource.data.role) ||
+        (isStaff() && request.auth.uid != uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) &&
+          request.resource.data.role in ['estudiante', 'personal'] &&
+          request.resource.data.role != resource.data.role);
     }
 
     // Transitional source for profiles being moved from the old collection.

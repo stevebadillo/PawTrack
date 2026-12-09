@@ -10,6 +10,7 @@ import '../services/ai_avatar_service.dart';
 import '../services/auth_service.dart';
 import '../services/avatar_service.dart';
 import '../services/data_service.dart';
+import 'access_control_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppUser user;
@@ -771,6 +772,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+                if (widget.user.isStaff) ...[
+                  const Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: Color(0xFFF1F5F9),
+                  ),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.admin_panel_settings_outlined,
+                      color: Color(0xFF0F3E7D),
+                      size: 22,
+                    ),
+                    title: const Text(
+                      'Control de accesos',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: Color(0xFF0B2545),
+                      ),
+                    ),
+                    subtitle: const Text('Cambiar estudiantes y personal'),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AccessControlScreen(user: widget.user),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

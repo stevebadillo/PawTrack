@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
 import '../services/data_service.dart';
 import '../utils/incident_types.dart';
+import '../widgets/dog_dropdown_item.dart';
 
 class EditReportScreen extends StatefulWidget {
   final Report report;
@@ -607,16 +608,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                   for (final d in dogs)
                     DropdownMenuItem<Dog?>(
                       value: d,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.pets, size: 20, color: Color(0xFF0D3B73)),
-                          const SizedBox(width: 10),
-                          Text(
-                            d.name,
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0F2B48)),
-                          ),
-                        ],
-                      ),
+                      child: DogDropdownItem(dog: d),
                     ),
                 ],
                 onChanged: (v) => setState(() => _dog = v),
