@@ -8,7 +8,6 @@ import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
 import '../services/data_service.dart';
 import '../services/location_service.dart';
-import '../widgets/tactical_minimap.dart';
 import 'reports_screen.dart';
 
 // ============================================================================
@@ -32,9 +31,7 @@ class _MapScreenState extends State<MapScreen> {
 
   Report? _selectedReport;
   LatLng? _userLocation;
-  double _userHeading = 0;
   StreamSubscription<Position>? _locationSubscription;
-  double _radarRange = 300;
 
   @override
   void initState() {
@@ -66,7 +63,6 @@ class _MapScreenState extends State<MapScreen> {
       if (!mounted || !widget.isActive) return;
       setState(() {
         _userLocation = LatLng(pos.latitude, pos.longitude);
-        _userHeading = pos.heading.isFinite ? pos.heading : 0;
       });
       await _locationSubscription?.cancel();
       _locationSubscription = LocationService.watch().listen(
@@ -85,25 +81,12 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     setState(() {
       _userLocation = LatLng(pos.latitude, pos.longitude);
-      if (pos.heading.isFinite && pos.heading >= 0) {
-        _userHeading = pos.heading;
-      }
     });
   }
 
   void _stopLocationTracking() {
     _locationSubscription?.cancel();
     _locationSubscription = null;
-  }
-
-  void _selectRadarReport(Report report) {
-    setState(() => _selectedReport = report);
-    _mapController.move(LatLng(report.lat, report.lng), 17);
-  }
-
-  void _openRadarPoint() {
-    setState(() => _selectedReport = null);
-    _mapController.move(_userLocation ?? _espoch, 16.5);
   }
 
   // Centra la vista del mapa en la ubicación del usuario o en la ESPOCH
@@ -234,24 +217,6 @@ class _MapScreenState extends State<MapScreen> {
                         ],
                       ),
                     ],
-                  ),
-
-                  Positioned(
-                    top: 14,
-                    left: 14,
-                    child: TacticalMinimap(
-                      reports: reports,
-                      center: _userLocation ?? _espoch,
-                      heading: _userHeading,
-                      rangeMeters: _radarRange,
-                      hasGps: _userLocation != null,
-                      selectedReportId: _selectedReport?.id,
-                      onReportTap: _selectRadarReport,
-                      onMapTap: _openRadarPoint,
-                      onLocate: _getUserLocation,
-                      onRangeChanged: (range) =>
-                          setState(() => _radarRange = range),
-                    ),
                   ),
 
                   // Re-center button
