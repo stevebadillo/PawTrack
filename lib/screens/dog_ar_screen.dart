@@ -10,7 +10,7 @@ class DogArScreen extends StatefulWidget {
   static String? modelAssetForDog(String name) {
     final normalized = name.trim().toLowerCase();
     if (normalized == 'arenita') return 'assets/models/golden_retriever.glb';
-    if (normalized == 'perro 1' || normalized == 'perro uno') {
+    if (normalized == 'tuco') {
       return 'assets/models/kurt.glb';
     }
     return null;
@@ -19,8 +19,8 @@ class DogArScreen extends StatefulWidget {
   static String? modelLabelForDog(String name) {
     final normalized = name.trim().toLowerCase();
     if (normalized == 'arenita') return 'Modelo 2 · Arenita';
-    if (normalized == 'perro 1' || normalized == 'perro uno') {
-      return 'Modelo 1 · Can 1';
+    if (normalized == 'tuco') {
+      return 'Modelo 1 · Tuco';
     }
     return null;
   }
