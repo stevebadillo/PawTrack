@@ -7,6 +7,7 @@ import '../services/dog_fact_service.dart';
 import 'contacts_screen.dart';
 import 'reports_screen.dart';
 import 'calendar_screen.dart';
+import 'community_screen.dart';
 
 // ============================================================================
 // PANTALLA DE INICIO / PANEL PRINCIPAL (DashboardScreen)
@@ -239,6 +240,18 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
             ),
+
+            if (!user.isStaff) ...[
+              const SizedBox(height: 14),
+              _CommunityShortcutCard(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CommunityScreen(user: user),
+                  ),
+                ),
+              ),
+            ],
 
             // Tarjeta de Calendario (Exclusiva para el rol de Personal)
             if (user.isStaff) ...[
@@ -1133,6 +1146,100 @@ class _HeroRipplePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _CommunityShortcutCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _CommunityShortcutCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(21),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF138A83), Color(0xFF176A9A), Color(0xFF344B91)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF176A9A).withValues(alpha: .17),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                const Positioned(
+                  right: -12,
+                  top: -25,
+                  child: Icon(Icons.forum_rounded,
+                      size: 120, color: Color(0x1FFFFFFF)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 43,
+                        height: 43,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: .2)),
+                        ),
+                        child: const Icon(Icons.forum_rounded,
+                            color: Colors.white, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'La Manada',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Conversa con estudiantes',
+                              style: TextStyle(
+                                color: Color(0xFFD9F1F0),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_rounded,
+                          color: Colors.white, size: 21),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // Tarjeta de acceso rápido al Calendario (Personal)

@@ -9,6 +9,7 @@ import 'report_form_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'pawbot_screen.dart';
+import 'community_screen.dart';
 import '../widgets/profile_avatar.dart';
 
 // ============================================================================
@@ -222,6 +223,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       setState(() => _tab = 1);
                     },
                   ),
+                  if (!user.isStaff) ...[
+                    const SizedBox(height: 8),
+                    _DrawerItem(
+                      title: 'La Manada',
+                      icon: Icons.forum_rounded,
+                      iconColor: const Color(0xFF138A83),
+                      isActive: false,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CommunityScreen(user: user),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   // Notificaciones
                   _DrawerItem(

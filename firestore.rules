@@ -7,6 +7,11 @@ service cloud.firestore {
         exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)) &&
         get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.role == 'personal';
     }
+    function isStudent() {
+      return signedIn() &&
+        exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.role == 'estudiante';
+    }
 
     match /usuarios/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isStaff());
@@ -75,6 +80,40 @@ service cloud.firestore {
         ])
       );
       allow delete: if isStaff();
+    }
+
+    // Sala comunitaria: solo estudiantes autenticados pueden participar.
+    match /comunidad_mensajes/{messageId} {
+      allow get: if isStudent();
+      allow list: if isStudent() && request.query.limit != null && request.query.limit <= 80;
+      allow create: if isStudent() &&
+        request.resource.data.keys().hasAll([
+          'senderId', 'senderName', 'text', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'senderId', 'senderName', 'text', 'createdAt',
+          'replyToId', 'replyToName', 'replyToText'
+        ]) &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.senderName ==
+          get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.name &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0 &&
+        request.resource.data.text.size() <= 500 &&
+        request.resource.data.createdAt == request.time &&
+        (!request.resource.data.keys().hasAny([
+          'replyToId', 'replyToName', 'replyToText'
+        ]) || (
+          request.resource.data.keys().hasAll([
+            'replyToId', 'replyToName', 'replyToText'
+          ]) &&
+          request.resource.data.replyToId is string &&
+          request.resource.data.replyToName is string &&
+          request.resource.data.replyToText is string &&
+          request.resource.data.replyToText.size() <= 100
+        ));
+      allow delete: if isStudent() && resource.data.senderId == request.auth.uid;
+      allow update: if false;
     }
 
     match /contactos/{cId} {

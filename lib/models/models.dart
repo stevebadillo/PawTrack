@@ -272,6 +272,43 @@ class Report {
   }
 }
 
+/// Mensaje del espacio comunitario para estudiantes.
+class CommunityMessage {
+  final String id;
+  final String senderId;
+  final String senderName;
+  final String text;
+  final DateTime createdAt;
+  final String? replyToId;
+  final String? replyToName;
+  final String? replyToText;
+
+  const CommunityMessage({
+    required this.id,
+    required this.senderId,
+    required this.senderName,
+    required this.text,
+    required this.createdAt,
+    this.replyToId,
+    this.replyToName,
+    this.replyToText,
+  });
+
+  factory CommunityMessage.fromDoc(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    return CommunityMessage(
+      id: doc.id,
+      senderId: data['senderId']?.toString() ?? '',
+      senderName: data['senderName']?.toString() ?? 'Estudiante',
+      text: data['text']?.toString() ?? '',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      replyToId: data['replyToId']?.toString(),
+      replyToName: data['replyToName']?.toString(),
+      replyToText: data['replyToText']?.toString(),
+    );
+  }
+}
+
 // ============================================================================
 // MODELO DE CONTACTO DE EMERGENCIA (Contact)
 // Representa una entidad o unidad de apoyo y rescate animal en la ESPOCH.
