@@ -9,19 +9,19 @@ class DogArScreen extends StatefulWidget {
 
   static String? modelAssetForDog(String name) {
     final normalized = name.trim().toLowerCase();
-    if (normalized == 'arenita') return 'assets/models/golden_retriever.glb';
-    if (normalized == 'tuco') {
-      return 'assets/models/kurt.glb';
-    }
+    if (normalized == 'arenita') return 'assets/models/arenita.glb';
+    if (normalized == 'tuco') return 'assets/models/tuco.glb';
+    if (normalized == 'oso') return 'assets/models/oso.glb';
+    if (normalized == 'lobo') return 'assets/models/lobo.glb';
     return null;
   }
 
   static String? modelLabelForDog(String name) {
     final normalized = name.trim().toLowerCase();
     if (normalized == 'arenita') return 'Modelo 2 · Arenita';
-    if (normalized == 'tuco') {
-      return 'Modelo 1 · Tuco';
-    }
+    if (normalized == 'tuco') return 'Modelo 1 · Tuco';
+    if (normalized == 'oso') return 'Modelo 3 · Oso';
+    if (normalized == 'lobo') return 'Modelo 4 · Lobo';
     return null;
   }
 
