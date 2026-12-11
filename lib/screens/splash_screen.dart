@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,68 +15,201 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<double> _scale;
-  late final Animation<Offset> _slide;
-  Timer? _timer;
-  bool _showApp = false;
+  late final Animation<double> _logo;
+  bool _showDestination = false;
+  bool _finished = false;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 3400),
+    )
+      ..addListener(() {
+        if (!_showDestination && _controller.value >= .72) {
+          setState(() => _showDestination = true);
+        }
+      })
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _finished = true);
+        }
+      });
+    _logo = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(.24, .43, curve: Curves.easeOutCubic),
     );
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _scale = Tween<double>(begin: .92, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-    );
-    _slide = Tween<Offset>(begin: const Offset(0, .035), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
     _controller.forward();
-    _timer = Timer(const Duration(milliseconds: 2800), () {
-      if (mounted) setState(() => _showApp = true);
-    });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_showApp) return widget.child;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        systemNavigationBarIconBrightness: Brightness.dark,
-      ),
-      child: Scaffold(
-        extendBodyBehindAppBar: true,
-        backgroundColor: const Color(0xFF075985),
-        body: SizedBox.expand(
-          child: FadeTransition(
-            opacity: _fade,
-            child: SlideTransition(
-              position: _slide,
-              child: ScaleTransition(
-                scale: _scale,
-                child: Image.asset(
-                  'assets/images/pawtrack_splash.png',
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_showDestination)
+          IgnorePointer(ignoring: !_finished, child: widget.child),
+        if (!_finished)
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Color(0xFF21498F),
+              statusBarIconBrightness: Brightness.light,
+              systemNavigationBarIconBrightness: Brightness.light,
+            ),
+            child: AnimatedBuilder(
+              animation: _controller,
+              child: _buildSplash(),
+              builder: (context, child) {
+                final fold = Curves.easeInOutCubic.transform(
+                  ((_controller.value - .76) / .24).clamp(0.0, 1.0),
+                );
+                return Transform(
+                  alignment: Alignment.centerRight,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, .001)
+                    ..rotateY(-math.pi / 2 * fold),
+                  child: child,
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSplash() {
+    return Scaffold(
+      backgroundColor: const Color(0xFF21498F),
+      body: SizedBox.expand(
+        child: CustomPaint(
+          painter: _SplashBackground(_controller),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) => Opacity(
+                  opacity: (1 - _logo.value).clamp(0.0, 1.0),
+                  child: Stack(
+                    children: List.generate(4, (index) {
+                      final progress =
+                          ((_controller.value - index * .045) / .14)
+                              .clamp(0.0, 1.0);
+                      return Align(
+                        alignment:
+                            Alignment(-.65 + index * .4, .35 - index * .25),
+                        child: Transform.scale(
+                          scale: Curves.easeOutBack.transform(progress),
+                          child: const Icon(Icons.pets,
+                              color: Colors.white, size: 46),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ),
-            ),
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  final exit =
+                      ((_controller.value - .65) / .12).clamp(0.0, 1.0);
+                  return Opacity(
+                    opacity: (_logo.value * (1 - exit)).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: .88 + .12 * _logo.value,
+                      child: child,
+                    ),
+                  );
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FractionallySizedBox(
+                      widthFactor: .72,
+                      child:
+                          Image.asset('assets/images/pawtrack_intro_logo.png'),
+                    ),
+                    const SizedBox(height: 24),
+                    const _PawTrail(),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _PawTrail extends StatelessWidget {
+  const _PawTrail();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(
+          9,
+          (index) => Padding(
+                padding: EdgeInsets.only(
+                    top: index.isEven ? 12 : 0, left: 5, right: 5),
+                child: const Icon(Icons.pets, color: Colors.white, size: 15),
+              )),
+    );
+  }
+}
+
+class _SplashBackground extends CustomPainter {
+  final Animation<double> animation;
+
+  _SplashBackground(this.animation) : super(repaint: animation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = animation.value;
+    final wave = math.sin(t * math.pi * 4) * .025;
+    final close = Curves.easeInOut.transform(((t - .62) / .17).clamp(0.0, 1.0));
+    final topWidth = .36 + wave + .35 * close;
+    final topHeight = .14 + wave * .5 + .20 * close;
+    final bottomWidth = .36 - wave + .35 * close;
+    final bottomHeight = .14 - wave * .5 + .20 * close;
+    final paint = Paint()..color = const Color(0xFFF7F8FC);
+    final top = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width * topWidth, 0)
+      ..cubicTo(
+          size.width * topWidth * .85,
+          size.height * topHeight * .45,
+          size.width * .08,
+          size.height * topHeight * .55,
+          0,
+          size.height * topHeight)
+      ..close();
+    final bottom = Path()
+      ..moveTo(size.width, size.height)
+      ..lineTo(size.width * (1 - bottomWidth), size.height)
+      ..cubicTo(
+          size.width * (1 - bottomWidth * .85),
+          size.height * (1 - bottomHeight * .45),
+          size.width * .92,
+          size.height * (1 - bottomHeight * .55),
+          size.width,
+          size.height * (1 - bottomHeight))
+      ..close();
+    canvas.drawPath(top, paint);
+    canvas.drawPath(bottom, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SplashBackground oldDelegate) =>
+      oldDelegate.animation != animation;
 }
