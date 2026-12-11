@@ -13,6 +13,7 @@ class DogArScreen extends StatefulWidget {
     if (normalized == 'tuco') return 'assets/models/tuco.glb';
     if (normalized == 'oso') return 'assets/models/oso.glb';
     if (normalized == 'lobo') return 'assets/models/lobo.glb';
+    if (normalized == 'batman') return 'assets/models/batman.glb';
     return null;
   }
 
@@ -22,6 +23,7 @@ class DogArScreen extends StatefulWidget {
     if (normalized == 'tuco') return 'Modelo 1 · Tuco';
     if (normalized == 'oso') return 'Modelo 3 · Oso';
     if (normalized == 'lobo') return 'Modelo 4 · Lobo';
+    if (normalized == 'batman') return 'Modelo 5 · Batman';
     return null;
   }
 
