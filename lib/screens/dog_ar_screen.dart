@@ -14,6 +14,7 @@ class DogArScreen extends StatefulWidget {
     if (normalized == 'oso') return 'assets/models/oso.glb';
     if (normalized == 'lobo') return 'assets/models/lobo.glb';
     if (normalized == 'batman') return 'assets/models/batman.glb';
+    if (normalized == 'tigre') return 'assets/models/tigre.glb';
     return null;
   }
 
@@ -24,8 +25,15 @@ class DogArScreen extends StatefulWidget {
     if (normalized == 'oso') return 'Modelo 3 · Oso';
     if (normalized == 'lobo') return 'Modelo 4 · Lobo';
     if (normalized == 'batman') return 'Modelo 5 · Batman';
+    if (normalized == 'tigre') return 'Modelo 6 · Tigre';
     return null;
   }
+
+  static String animationNameForDog(String name) =>
+      name.trim().toLowerCase() == 'tigre' ? 'Walk' : 'Trot';
+
+  static String movementNameForDog(String name) =>
+      name.trim().toLowerCase() == 'tigre' ? 'caminata' : 'trote';
 
   @override
   State<DogArScreen> createState() => _DogArScreenState();
@@ -34,6 +42,10 @@ class DogArScreen extends StatefulWidget {
 class _DogArScreenState extends State<DogArScreen> {
   String? get _modelPath => DogArScreen.modelAssetForDog(widget.dogName);
   String? get _modelLabel => DogArScreen.modelLabelForDog(widget.dogName);
+  String get _animationName =>
+      DogArScreen.animationNameForDog(widget.dogName);
+  String get _movementName =>
+      DogArScreen.movementNameForDog(widget.dogName);
 
   bool _playing = true;
 
@@ -85,7 +97,7 @@ class _DogArScreenState extends State<DogArScreen> {
               autoRotate: true,
               cameraControls: true,
               autoPlay: _playing,
-              animationName: _playing ? 'Trot' : null,
+              animationName: _playing ? _animationName : null,
               backgroundColor: const Color(0xFFF8FAFC),
               scale: '0.5 0.5 0.5',
               loading: Loading.eager,
@@ -99,11 +111,15 @@ class _DogArScreenState extends State<DogArScreen> {
                 OutlinedButton.icon(
                   onPressed: () => setState(() => _playing = !_playing),
                   icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                  label: Text(_playing ? 'Pausar trote' : 'Reproducir trote'),
+                  label: Text(
+                    _playing
+                        ? 'Pausar $_movementName'
+                        : 'Reproducir $_movementName',
+                  ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'El modelo incluye una animación de trote. En Android, '
+                Text(
+                  'El modelo incluye una animación de $_movementName. En Android, '
                   'pulsa el icono AR del visor; Scene Viewer necesita la app '
                   'de Google y Servicios de Google Play para RA (ARCore).',
                   textAlign: TextAlign.center,
