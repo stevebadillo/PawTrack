@@ -90,9 +90,7 @@ class _DogsScreenState extends State<DogsScreen> {
         final dogs = snap.data!;
         final filtered = dogs.where((dog) {
           final query = _query.toLowerCase();
-          return dog.name.toLowerCase().contains(query) ||
-              dog.color.toLowerCase().contains(query) ||
-              dog.description.toLowerCase().contains(query);
+          return dog.name.toLowerCase().contains(query);
         }).toList();
 
         return ListView(
@@ -138,7 +136,7 @@ class _DogsScreenState extends State<DogsScreen> {
                 controller: _search,
                 onChanged: (value) => setState(() => _query = value.trim()),
                 decoration: InputDecoration(
-                  hintText: 'Buscar por nombre o rasgos',
+                  hintText: 'Buscar por nombre',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _query.isEmpty
                       ? null
@@ -183,7 +181,7 @@ class _DogsScreenState extends State<DogsScreen> {
                 child: _DogsMessage(
                   icon: Icons.search_off,
                   title: 'No encontramos coincidencias',
-                  message: 'Prueba con otro nombre o color.',
+                  message: 'Prueba con otro nombre.',
                 ),
               )
             else
@@ -240,18 +238,8 @@ class _DogCard extends StatelessWidget {
                             .textTheme
                             .titleMedium
                             ?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 5),
-                    Text(
-                        [dog.sex, if (dog.color.isNotEmpty) dog.color]
-                            .join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: colors.onSurfaceVariant)),
                     if (dog.hasRedCollar) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       const _Tag(icon: Icons.circle, label: 'Collar rojo'),
                     ],
                   ],

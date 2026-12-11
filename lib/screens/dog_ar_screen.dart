@@ -20,12 +20,12 @@ class DogArScreen extends StatefulWidget {
 
   static String? modelLabelForDog(String name) {
     final normalized = name.trim().toLowerCase();
-    if (normalized == 'arenita') return 'Modelo 2 · Arenita';
-    if (normalized == 'tuco') return 'Modelo 1 · Tuco';
-    if (normalized == 'oso') return 'Modelo 3 · Oso';
-    if (normalized == 'lobo') return 'Modelo 4 · Lobo';
-    if (normalized == 'batman') return 'Modelo 5 · Batman';
-    if (normalized == 'tigre') return 'Modelo 6 · Tigre';
+    if (normalized == 'arenita') return 'Arenita';
+    if (normalized == 'tuco') return 'Tuco';
+    if (normalized == 'oso') return 'Oso';
+    if (normalized == 'lobo') return 'Lobo';
+    if (normalized == 'batman') return 'Batman';
+    if (normalized == 'tigre') return 'Tigre';
     return null;
   }
 
