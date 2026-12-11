@@ -308,10 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   backgroundColor: const Color(0xFF0D3B73),
                   foregroundColor: Colors.white,
                   elevation: 4,
-                  icon: const Hero(
-                    tag: 'pawbot_mascot_hero',
-                    child: PawBotMascot(size: 30, showStatusDot: true),
-                  ),
+                  icon: const PawBotMascot(size: 30, showStatusDot: true),
                   label: const Text(
                     'PawBot',
                     style: TextStyle(

@@ -230,13 +230,10 @@ class _PawBotScreenState extends State<PawBotScreen> {
                 const SizedBox(width: 10),
 
                 // Mascota animada del asistente PawBot
-                Hero(
-                  tag: 'pawbot_mascot_hero',
-                  child: PawBotMascot(
-                    size: 44,
-                    mood: _headerMood,
-                    showStatusDot: true,
-                  ),
+                PawBotMascot(
+                  size: 44,
+                  mood: _headerMood,
+                  showStatusDot: true,
                 ),
                 const SizedBox(width: 10),
 
