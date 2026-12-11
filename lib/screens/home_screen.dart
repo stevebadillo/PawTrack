@@ -10,6 +10,7 @@ import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'pawbot_screen.dart';
 import 'community_screen.dart';
+import '../widgets/pawbot_mascot.dart';
 import '../widgets/profile_avatar.dart';
 
 // ============================================================================
@@ -307,7 +308,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   backgroundColor: const Color(0xFF0D3B73),
                   foregroundColor: Colors.white,
                   elevation: 4,
-                  icon: const Icon(Icons.pets_rounded, size: 20),
+                  icon: const Hero(
+                    tag: 'pawbot_mascot_hero',
+                    child: PawBotMascot(size: 30, showStatusDot: true),
+                  ),
                   label: const Text(
                     'PawBot',
                     style: TextStyle(
