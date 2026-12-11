@@ -241,17 +241,15 @@ class DashboardScreen extends StatelessWidget {
               ],
             ),
 
-            if (!user.isStaff) ...[
-              const SizedBox(height: 14),
-              _CommunityShortcutCard(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CommunityScreen(user: user),
-                  ),
+            const SizedBox(height: 14),
+            _CommunityShortcutCard(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CommunityScreen(user: user),
                 ),
               ),
-            ],
+            ),
 
             // Tarjeta de Calendario (Exclusiva para el rol de Personal)
             if (user.isStaff) ...[

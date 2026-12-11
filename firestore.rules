@@ -12,6 +12,9 @@ service cloud.firestore {
         exists(/databases/$(db)/documents/usuarios/$(request.auth.uid)) &&
         get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.role == 'estudiante';
     }
+    function isMember() {
+      return isStudent() || isStaff();
+    }
 
     match /usuarios/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isStaff());
@@ -82,24 +85,47 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
 
-    // Sala comunitaria: solo estudiantes autenticados pueden participar.
+    // Sala comunitaria: estudiantes y personal autenticado pueden participar;
+    // el personal también puede moderar (eliminar mensajes).
     match /comunidad_mensajes/{messageId} {
-      allow get: if isStudent();
-      allow list: if isStudent() && request.query.limit != null && request.query.limit <= 80;
-      allow create: if isStudent() &&
+      allow get: if isMember();
+      allow list: if isMember() && request.query.limit != null && request.query.limit <= 80;
+      allow create: if isMember() &&
         request.resource.data.keys().hasAll([
           'senderId', 'senderName', 'text', 'createdAt'
         ]) &&
         request.resource.data.keys().hasOnly([
-          'senderId', 'senderName', 'text', 'createdAt',
-          'replyToId', 'replyToName', 'replyToText'
+          'senderId', 'senderName', 'senderRole', 'text', 'imageUrl',
+          'createdAt', 'replyToId', 'replyToName', 'replyToText', 'reactions'
         ]) &&
         request.resource.data.senderId == request.auth.uid &&
-        request.resource.data.senderName ==
-          get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.name &&
+        request.resource.data.senderName is string &&
+        request.resource.data.senderName.size() > 0 &&
+        request.resource.data.senderName.size() <= 80 &&
+        (
+          !request.resource.data.keys().hasAny(['senderRole']) ||
+          request.resource.data.senderRole ==
+            get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data.role
+        ) &&
         request.resource.data.text is string &&
-        request.resource.data.text.size() > 0 &&
         request.resource.data.text.size() <= 500 &&
+        (
+          request.resource.data.text.size() > 0 ||
+          (
+            request.resource.data.keys().hasAny(['imageUrl']) &&
+            request.resource.data.imageUrl is string &&
+            request.resource.data.imageUrl.size() > 0
+          )
+        ) &&
+        (
+          !request.resource.data.keys().hasAny(['imageUrl']) ||
+          (
+            request.resource.data.imageUrl is string &&
+            request.resource.data.imageUrl.size() > 0 &&
+            request.resource.data.imageUrl.size() <= 500 &&
+            request.resource.data.imageUrl.matches('^https://.*')
+          )
+        ) &&
         request.resource.data.createdAt == request.time &&
         (!request.resource.data.keys().hasAny([
           'replyToId', 'replyToName', 'replyToText'
@@ -111,9 +137,39 @@ service cloud.firestore {
           request.resource.data.replyToName is string &&
           request.resource.data.replyToText is string &&
           request.resource.data.replyToText.size() <= 100
-        ));
-      allow delete: if isStudent() && resource.data.senderId == request.auth.uid;
-      allow update: if false;
+        )) &&
+        (
+          !request.resource.data.keys().hasAny(['reactions']) ||
+          request.resource.data.reactions == {}
+        );
+      allow update: if isMember() && (
+        (
+          resource.data.senderId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'text', 'editedAt'
+          ]) &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() <= 500 &&
+          (
+            request.resource.data.text.size() > 0 ||
+            (
+              resource.data.keys().hasAny(['imageUrl']) &&
+              resource.data.imageUrl is string &&
+              resource.data.imageUrl.size() > 0
+            )
+          ) &&
+          request.resource.data.editedAt == request.time
+        ) || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'reactions'
+          ]) &&
+          request.resource.data.reactions is map &&
+          request.resource.data.reactions.keys().hasOnly([
+            'paw', 'heart', 'like', 'laugh', 'care'
+          ])
+        )
+      );
+      allow delete: if isStaff() || (isMember() && resource.data.senderId == request.auth.uid);
     }
 
     match /contactos/{cId} {

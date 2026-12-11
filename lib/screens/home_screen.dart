@@ -223,24 +223,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       setState(() => _tab = 1);
                     },
                   ),
-                  if (!user.isStaff) ...[
-                    const SizedBox(height: 8),
-                    _DrawerItem(
-                      title: 'La Manada',
-                      icon: Icons.forum_rounded,
-                      iconColor: const Color(0xFF138A83),
-                      isActive: false,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => CommunityScreen(user: user),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                  const SizedBox(height: 8),
+                  _DrawerItem(
+                    title: 'La Manada',
+                    icon: Icons.forum_rounded,
+                    iconColor: const Color(0xFF138A83),
+                    isActive: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CommunityScreen(user: user),
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 8),
                   // Notificaciones
                   _DrawerItem(
