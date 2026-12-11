@@ -25,7 +25,8 @@ class AiAvatarService {
   static bool usesPhoto(Dog dog) => dog.photoUrl.isNotEmpty;
 
   /// Solicita una caricatura del can a Workers AI usando su foto real.
-  static Future<Uint8List> generate(Dog dog, {http.Client? client}) async {
+  static Future<Uint8List> generate(Dog dog,
+      {http.Client? client, Future<String?> Function()? tokenProvider}) async {
     if (dog.photoUrl.isEmpty) {
       throw const AiAvatarException('Este can todavía no tiene una foto.');
     }
@@ -37,11 +38,13 @@ class AiAvatarService {
       if (photoResponse.statusCode != 200 || photoResponse.bodyBytes.isEmpty) {
         throw const AiAvatarException('No se pudo descargar la foto del can.');
       }
-      final preparedPhoto = await _resizeReferencePhoto(photoResponse.bodyBytes);
+      final preparedPhoto =
+          await _resizeReferencePhoto(photoResponse.bodyBytes);
       return await _requestAvatar(
         preparedPhoto,
         action: 'dogAvatar',
         client: ownedClient,
+        tokenProvider: tokenProvider,
       );
     } finally {
       if (client == null) ownedClient.close();
@@ -55,15 +58,19 @@ class AiAvatarService {
     Future<String> Function(Uint8List bytes)? upload,
   }) async {
     final preparedPhoto = await _resizeReferencePhoto(photo);
-    return _requestAvatar(preparedPhoto, action: 'profileAvatar', client: client);
+    return _requestAvatar(preparedPhoto,
+        action: 'profileAvatar', client: client);
   }
 
   static Future<Uint8List> _requestAvatar(
     Uint8List photo, {
     required String action,
     http.Client? client,
+    Future<String?> Function()? tokenProvider,
   }) async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final token = tokenProvider == null
+        ? await FirebaseAuth.instance.currentUser?.getIdToken()
+        : await tokenProvider();
     if (token == null) {
       throw const AiAvatarException('Inicia sesión para generar un avatar.');
     }
@@ -84,7 +91,8 @@ class AiAvatarService {
           .timeout(const Duration(seconds: 120));
       final contentType = response.headers['content-type'] ?? '';
       if (response.statusCode != 200 || !contentType.startsWith('image/')) {
-        var message = 'No se pudo generar el avatar (HTTP ${response.statusCode}).';
+        var message =
+            'No se pudo generar el avatar (HTTP ${response.statusCode}).';
         try {
           final body = jsonDecode(response.body);
           if (body is Map<String, dynamic> && body['error'] is String) {
@@ -120,7 +128,8 @@ class AiAvatarService {
       final frame = await codec.getNextFrame();
       try {
         final image = frame.image;
-        final largestSide = image.width > image.height ? image.width : image.height;
+        final largestSide =
+            image.width > image.height ? image.width : image.height;
         final scale = largestSide >= 480 ? 480 / largestSide : 1.0;
         final width = (image.width * scale).round().clamp(1, 480).toInt();
         final height = (image.height * scale).round().clamp(1, 480).toInt();
@@ -138,7 +147,8 @@ class AiAvatarService {
             if (data == null) {
               throw const AiAvatarException('No se pudo preparar la foto.');
             }
-            return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+            return data.buffer
+                .asUint8List(data.offsetInBytes, data.lengthInBytes);
           } finally {
             resized.image.dispose();
           }

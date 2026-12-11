@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
@@ -14,7 +17,8 @@ import 'reports_screen.dart';
 // ============================================================================
 class MapScreen extends StatefulWidget {
   final AppUser user;
-  const MapScreen({super.key, required this.user});
+  final bool isActive;
+  const MapScreen({super.key, required this.user, this.isActive = true});
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -27,22 +31,62 @@ class _MapScreenState extends State<MapScreen> {
 
   Report? _selectedReport;
   LatLng? _userLocation;
+  StreamSubscription<Position>? _locationSubscription;
 
   @override
   void initState() {
     super.initState();
-    _getUserLocation();
+    if (widget.isActive) _getUserLocation();
+  }
+
+  @override
+  void didUpdateWidget(covariant MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive == oldWidget.isActive) return;
+    if (widget.isActive) {
+      _getUserLocation();
+    } else {
+      _stopLocationTracking();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopLocationTracking();
+    super.dispose();
   }
 
   // Obtiene la ubicación actual del dispositivo para mostrarla en el mapa
   Future<void> _getUserLocation() async {
     try {
       final pos = await LocationService.current();
-      if (!mounted) return;
+      if (!mounted || !widget.isActive) return;
       setState(() {
         _userLocation = LatLng(pos.latitude, pos.longitude);
       });
-    } catch (_) {}
+      await _locationSubscription?.cancel();
+      _locationSubscription = LocationService.watch().listen(
+        _updateUserPosition,
+        onError: (_) {},
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo obtener el GPS: $error')),
+      );
+    }
+  }
+
+  void _updateUserPosition(Position pos) {
+    if (!mounted) return;
+    setState(() {
+      _userLocation = LatLng(pos.latitude, pos.longitude);
+    });
+  }
+
+  void _stopLocationTracking() {
+    _locationSubscription?.cancel();
+    _locationSubscription = null;
   }
 
   // Centra la vista del mapa en la ubicación del usuario o en la ESPOCH
@@ -54,7 +98,8 @@ class _MapScreenState extends State<MapScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Report>>(
-      stream: DataService.reports(reporterId: widget.user.isStaff ? null : widget.user.uid),
+      stream: DataService.reports(
+          reporterId: widget.user.isStaff ? null : widget.user.uid),
       builder: (context, snap) {
         final reports = snap.data ?? <Report>[];
 
@@ -95,7 +140,8 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                     children: [
                       TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                         userAgentPackageName: 'ec.edu.espoch.pawtrack',
                         maxNativeZoom: 19,
                       ),
@@ -107,7 +153,8 @@ class _MapScreenState extends State<MapScreen> {
                             CircleMarker(
                               point: _userLocation!,
                               radius: 28,
-                              color: const Color(0xFF1E5BB0).withValues(alpha: 0.2),
+                              color: const Color(0xFF1E5BB0)
+                                  .withValues(alpha: 0.2),
                               borderColor: const Color(0xFF1E5BB0),
                               borderStrokeWidth: 1.5,
                             ),
@@ -123,7 +170,8 @@ class _MapScreenState extends State<MapScreen> {
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF0D3B73),
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 2.5),
+                                  border: Border.all(
+                                      color: Colors.white, width: 2.5),
                                 ),
                               ),
                             ),
@@ -152,7 +200,8 @@ class _MapScreenState extends State<MapScreen> {
                                         width: 44,
                                         height: 44,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF97316).withValues(alpha: 0.25),
+                                          color: const Color(0xFFF97316)
+                                              .withValues(alpha: 0.25),
                                           shape: BoxShape.circle,
                                         ),
                                       ),
@@ -191,7 +240,8 @@ class _MapScreenState extends State<MapScreen> {
                           ],
                         ),
                         child: const Center(
-                          child: Icon(Icons.my_location, color: Color(0xFF0F2B48), size: 20),
+                          child: Icon(Icons.my_location,
+                              color: Color(0xFF0F2B48), size: 20),
                         ),
                       ),
                     ),
@@ -207,7 +257,8 @@ class _MapScreenState extends State<MapScreen> {
                         padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(24)),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.08),
@@ -239,21 +290,26 @@ class _MapScreenState extends State<MapScreen> {
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFF1F5FD),
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    border: Border.all(
+                                        color: const Color(0xFFE2E8F0)),
                                   ),
                                   child: const Center(
-                                    child: Icon(Icons.pets, color: Color(0xFF1E5BB0), size: 18),
+                                    child: Icon(Icons.pets,
+                                        color: Color(0xFF1E5BB0), size: 18),
                                   ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         _selectedReport!.unidentified
                                             ? 'Sin identificar'
-                                            : (_selectedReport!.dogName?.isNotEmpty == true
+                                            : (_selectedReport!
+                                                        .dogName?.isNotEmpty ==
+                                                    true
                                                 ? _selectedReport!.dogName!
                                                 : 'Sin identificar'),
                                         style: const TextStyle(
@@ -264,7 +320,8 @@ class _MapScreenState extends State<MapScreen> {
                                       ),
                                       const SizedBox(height: 3),
                                       Text(
-                                        DateFormat('dd MMM · HH:mm').format(_selectedReport!.createdAt),
+                                        DateFormat('dd MMM · HH:mm')
+                                            .format(_selectedReport!.createdAt),
                                         style: const TextStyle(
                                           color: Color(0xFF64748B),
                                           fontSize: 12,
@@ -285,20 +342,26 @@ class _MapScreenState extends State<MapScreen> {
                               child: FilledButton(
                                 style: FilledButton.styleFrom(
                                   backgroundColor: const Color(0xFF0D3B73),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(24)),
                                 ),
                                 onPressed: () {
                                   showModalBottomSheet(
                                     context: context,
                                     isScrollControlled: true,
                                     useSafeArea: true,
-                                    backgroundColor: Theme.of(context).colorScheme.surface,
-                                    builder: (_) => ReportSheet(report: _selectedReport!, user: widget.user),
+                                    backgroundColor:
+                                        Theme.of(context).colorScheme.surface,
+                                    builder: (_) => ReportSheet(
+                                        report: _selectedReport!,
+                                        user: widget.user),
                                   );
                                 },
                                 child: const Text(
                                   'Ver reporte',
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14.5),
                                 ),
                               ),
                             ),
@@ -317,7 +380,9 @@ class _MapScreenState extends State<MapScreen> {
 
   Color _getPinColor(String status) {
     if (status == 'resuelto') return const Color(0xFF10B981);
-    if (status == 'en_revision' || status == 'en_atencion') return const Color(0xFFF97316);
+    if (status == 'en_revision' || status == 'en_atencion') {
+      return const Color(0xFFF97316);
+    }
     return const Color(0xFFEF4444);
   }
 
@@ -331,9 +396,8 @@ class _MapScreenState extends State<MapScreen> {
     final pillColor = isResolved
         ? const Color(0xFF15803D)
         : (isInReview ? const Color(0xFFB45309) : const Color(0xFFDC2626));
-    final pillText = isResolved
-        ? 'Resuelto'
-        : (isInReview ? 'En revisión' : 'Pendiente');
+    final pillText =
+        isResolved ? 'Resuelto' : (isInReview ? 'En revisión' : 'Pendiente');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

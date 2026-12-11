@@ -7,6 +7,7 @@ import '../services/dog_fact_service.dart';
 import 'contacts_screen.dart';
 import 'reports_screen.dart';
 import 'calendar_screen.dart';
+import 'community_screen.dart';
 
 // ============================================================================
 // PANTALLA DE INICIO / PANEL PRINCIPAL (DashboardScreen)
@@ -240,11 +241,14 @@ class DashboardScreen extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 16),
-            _CampusPulseCard(
-              reports: reports,
-              isStaff: user.isStaff,
-              onTap: () => onOpenTab(2),
+            const SizedBox(height: 14),
+            _CommunityShortcutCard(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CommunityScreen(user: user),
+                ),
+              ),
             ),
 
             // Tarjeta de Calendario (Exclusiva para el rol de Personal)
@@ -1142,244 +1146,88 @@ class _HeroRipplePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Panel animado de actividad con cifras tomadas del flujo real de reportes.
-class _CampusPulseCard extends StatefulWidget {
-  final List<Report> reports;
-  final bool isStaff;
+class _CommunityShortcutCard extends StatelessWidget {
   final VoidCallback onTap;
-
-  const _CampusPulseCard({
-    required this.reports,
-    required this.isStaff,
-    required this.onTap,
-  });
-
-  @override
-  State<_CampusPulseCard> createState() => _CampusPulseCardState();
-}
-
-class _CampusPulseCardState extends State<_CampusPulseCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _radar = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _radar.dispose();
-    super.dispose();
-  }
+  const _CommunityShortcutCard({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final active = widget.reports.where((r) => r.status != 'resuelto').length;
-    final resolved = widget.reports.length - active;
-    final progress =
-        widget.reports.isEmpty ? 0.0 : resolved / widget.reports.length;
-    final title = widget.isStaff ? 'Pulso del campus' : 'Tu seguimiento';
-    final subtitle = active == 0
-        ? 'Todo al día'
-        : '$active ${active == 1 ? 'caso' : 'casos'} por atender';
-
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(21),
         gradient: const LinearGradient(
-          colors: [Color(0xFF071D38), Color(0xFF0D3B73), Color(0xFF14558A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          colors: [Color(0xFF138A83), Color(0xFF176A9A), Color(0xFF344B91)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0D3B73).withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: const Color(0xFF176A9A).withValues(alpha: .17),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(21),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: widget.onTap,
+            onTap: onTap,
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: AnimatedBuilder(
-                      animation: _radar,
-                      builder: (context, _) => CustomPaint(
-                        painter: _PulseBackdropPainter(_radar.value),
-                      ),
-                    ),
-                  ),
+                const Positioned(
+                  right: -12,
+                  top: -25,
+                  child: Icon(Icons.forum_rounded,
+                      size: 120, color: Color(0x1FFFFFFF)),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 17),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.radar_rounded,
-                              size: 17, color: Color(0xFF75F0D0)),
-                          const SizedBox(width: 7),
-                          Text(
-                            title.toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 11,
-                              letterSpacing: 1.15,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF75F0D0)
-                                  .withValues(alpha: 0.13),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: const Color(0xFF75F0D0)
-                                    .withValues(alpha: 0.3),
+                      Container(
+                        width: 43,
+                        height: 43,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: .2)),
+                        ),
+                        child: const Icon(Icons.forum_rounded,
+                            color: Colors.white, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'La Manada',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF75F0D0),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                const Text(
-                                  'EN VIVO',
-                                  style: TextStyle(
-                                    color: Color(0xFFB7F8E9),
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.7,
-                                  ),
-                                ),
-                              ],
+                            SizedBox(height: 3),
+                            Text(
+                              'Conversa con estudiantes',
+                              style: TextStyle(
+                                color: Color(0xFFD9F1F0),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 13),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 116,
-                            height: 116,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                CustomPaint(
-                                  size: const Size.square(116),
-                                  painter: _PulseRadarPainter(
-                                    animation: _radar,
-                                    progress: progress,
-                                  ),
-                                ),
-                                Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '$active',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 34,
-                                        height: 1,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -1.4,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    const Text(
-                                      'ABIERTOS',
-                                      style: TextStyle(
-                                        color: Color(0xFFB7C9DD),
-                                        fontSize: 8,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 17),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  subtitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    height: 1.18,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 9),
-                                Text(
-                                  '$resolved de ${widget.reports.length} resueltos',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFFB7C9DD),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 7),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(9),
-                                  child: LinearProgressIndicator(
-                                    value: progress,
-                                    minHeight: 5,
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.15),
-                                    valueColor:
-                                        const AlwaysStoppedAnimation<Color>(
-                                      Color(0xFF75F0D0),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 9),
-                                const Row(
-                                  children: [
-                                    Text(
-                                      'Abrir reportes',
-                                      style: TextStyle(
-                                        color: Color(0xFF75F0D0),
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 11.5,
-                                      ),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Icon(Icons.arrow_forward_rounded,
-                                        size: 14, color: Color(0xFF75F0D0)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                      const Icon(Icons.arrow_forward_rounded,
+                          color: Colors.white, size: 21),
                     ],
                   ),
                 ),
@@ -1390,110 +1238,6 @@ class _CampusPulseCardState extends State<_CampusPulseCard>
       ),
     );
   }
-}
-
-class _PulseRadarPainter extends CustomPainter {
-  final Animation<double> animation;
-  final double progress;
-
-  _PulseRadarPainter({required this.animation, required this.progress})
-      : super(repaint: animation);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide / 2 - 4;
-    final bounds = Rect.fromCircle(center: center, radius: radius);
-
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..color = Colors.white.withValues(alpha: 0.045),
-    );
-
-    final sweepShader = SweepGradient(
-      colors: [
-        Colors.transparent,
-        Colors.transparent,
-        Color(0x5575F0D0),
-        Colors.transparent,
-      ],
-      stops: [0, 0.67, 0.77, 1],
-      transform: GradientRotation(animation.value * 6.28318),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..shader = sweepShader.createShader(bounds),
-    );
-
-    final ringPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.17)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-    for (final factor in [0.32, 0.58, 0.84]) {
-      canvas.drawCircle(center, radius * factor, ringPaint);
-    }
-
-    final axisPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.11)
-      ..strokeWidth = 0.7;
-    canvas.drawLine(Offset(center.dx, center.dy - radius),
-        Offset(center.dx, center.dy + radius), axisPaint);
-    canvas.drawLine(Offset(center.dx - radius, center.dy),
-        Offset(center.dx + radius, center.dy), axisPaint);
-
-    final progressPaint = Paint()
-      ..color = const Color(0xFF75F0D0)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      bounds.deflate(1),
-      -1.5708,
-      6.28318 * progress.clamp(0.0, 1.0).toDouble(),
-      false,
-      progressPaint,
-    );
-
-    canvas.drawCircle(
-      center,
-      2.1,
-      Paint()..color = const Color(0xFF75F0D0),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PulseRadarPainter oldDelegate) =>
-      oldDelegate.progress != progress;
-}
-
-class _PulseBackdropPainter extends CustomPainter {
-  final double phase;
-  const _PulseBackdropPainter(this.phase);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final glowCenter =
-        Offset(size.width * (0.2 + phase * 0.6), size.height * 0.2);
-    final glowRect =
-        Rect.fromCircle(center: glowCenter, radius: size.height * 0.8);
-    canvas.drawCircle(
-      glowCenter,
-      size.height * 0.8,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFF75F0D0).withValues(alpha: 0.10),
-            const Color(0xFF75F0D0).withValues(alpha: 0),
-          ],
-        ).createShader(glowRect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PulseBackdropPainter oldDelegate) =>
-      oldDelegate.phase != phase;
 }
 
 // Tarjeta de acceso rápido al Calendario (Personal)

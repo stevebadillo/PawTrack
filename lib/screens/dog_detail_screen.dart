@@ -268,15 +268,6 @@ class DogDetailScreen extends StatelessWidget {
                                       color: Color(0xFF0B2545),
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${d.sex} · ${d.color}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF64748B),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
                                   const SizedBox(height: 10),
                                   if (d.hasRedCollar)
                                     Container(

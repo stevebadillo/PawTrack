@@ -275,6 +275,76 @@ class Report {
   }
 }
 
+/// Mensaje del espacio comunitario para estudiantes y personal.
+class CommunityMessage {
+  final String id;
+  final String senderId;
+  final String senderName;
+  final String senderRole;
+  final String text;
+  final String? imageUrl;
+  final DateTime createdAt;
+  final DateTime? editedAt;
+  final String? replyToId;
+  final String? replyToName;
+  final String? replyToText;
+  final Map<String, List<String>> reactions;
+
+  const CommunityMessage({
+    required this.id,
+    required this.senderId,
+    required this.senderName,
+    this.senderRole = 'estudiante',
+    required this.text,
+    this.imageUrl,
+    required this.createdAt,
+    this.editedAt,
+    this.replyToId,
+    this.replyToName,
+    this.replyToText,
+    this.reactions = const {},
+  });
+
+  bool get isFromStaff => senderRole.toLowerCase() == 'personal';
+  bool get isEdited => editedAt != null;
+  bool get hasImage => imageUrl != null && imageUrl!.isNotEmpty;
+
+  factory CommunityMessage.fromDoc(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    final rawReactions = data['reactions'];
+    final parsedReactions = <String, List<String>>{};
+    if (rawReactions is Map) {
+      for (final entry in rawReactions.entries) {
+        final key = entry.key.toString();
+        final value = entry.value;
+        if (value is List) {
+          final users = value
+              .map((item) => item.toString())
+              .where((uid) => uid.isNotEmpty)
+              .toList(growable: false);
+          if (users.isNotEmpty) {
+            parsedReactions[key] = users;
+          }
+        }
+      }
+    }
+    return CommunityMessage(
+      id: doc.id,
+      senderId: data['senderId']?.toString() ?? '',
+      senderName: data['senderName']?.toString() ?? 'Estudiante',
+      senderRole: data['senderRole']?.toString() ?? 'estudiante',
+      text: data['text']?.toString() ?? '',
+      imageUrl: data['imageUrl']?.toString(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      editedAt: (data['editedAt'] as Timestamp?)?.toDate(),
+      replyToId: data['replyToId']?.toString(),
+      replyToName: data['replyToName']?.toString(),
+      replyToText: data['replyToText']?.toString(),
+      reactions: parsedReactions,
+    );
+  }
+}
+
 // ============================================================================
 // MODELO DE CONTACTO DE EMERGENCIA (Contact)
 // Representa una entidad o unidad de apoyo y rescate animal en la ESPOCH.
