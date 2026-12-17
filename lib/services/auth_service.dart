@@ -1,123 +1,151 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../models/models.dart';
+import 'espoch_cas_service.dart';
 
 // ============================================================================
 // SERVICIO DE AUTENTICACIÓN (AuthService)
-// Gestiona el inicio de sesión, registro de usuarios, recuperación de
-// contraseña, acceso con Google y lectura del perfil desde Firestore.
+// En PawTrack solo se entra con la cuenta de la ESPOCH (la misma de Yankay),
+// usando el "Sistema de Autenticación ESPOCH" (CAS). Ver espoch_cas_service.dart.
+//
+// Después de que la ESPOCH confirma quién es la persona, se inicia sesión en
+// Firebase con su correo @espoch.edu.ec y una clave interna que la app calcula
+// sola (la persona nunca la ve ni la escribe). La primera vez se crea la
+// cuenta y el perfil automáticamente con el rol 'estudiante'.
 // ============================================================================
 class AuthService {
   static final _auth = FirebaseAuth.instance;
   static final _db = FirebaseFirestore.instance;
 
-  // --------------------------------------------------------------------------
-  // INICIO DE SESIÓN CON CORREO Y CONTRASEÑA
-  // Autentica las credenciales y verifica que el usuario tenga perfil en Firestore
-  // --------------------------------------------------------------------------
-  static Future<void> login(String email, String password) async {
-    final credential = await _auth.signInWithEmailAndPassword(
-        email: email, password: password);
-    await _requireOrMigrateProfile(credential.user);
-  }
+  // Dominio del correo institucional permitido.
+  static const espochDomain = '@espoch.edu.ec';
+
+  // Texto secreto para calcular la clave interna de Firebase.
+  // CÁMBIALO por cualquier frase larga tuya ANTES de que se registre gente
+  // (si lo cambias después, las cuentas ya creadas ya no podrán entrar).
+  static const _secret = 'PawTrack-ESPOCH-cambia-esta-frase-2026';
+
+  static bool isEspochEmail(String? email) =>
+      email != null && email.toLowerCase().trim().endsWith(espochDomain);
 
   // --------------------------------------------------------------------------
-  // INICIO DE SESIÓN O REGISTRO CON CUENTA DE GOOGLE
-  // Soporta tanto entorno web (popup) como móvil (GoogleSignIn). Si el usuario
-  // entra por primera vez con Google, le crea automáticamente su perfil.
+  // INICIO DE SESIÓN (Y REGISTRO) CON EL TICKET DE LA ESPOCH
   // --------------------------------------------------------------------------
-  static Future<UserCredential?> loginWithGoogle() async {
-    late final UserCredential credential;
-    if (kIsWeb) {
-      credential = await _auth.signInWithPopup(GoogleAuthProvider());
-    } else {
-      final account = await GoogleSignIn(scopes: const ['email']).signIn();
-      if (account == null) return null;
-      final tokens = await account.authentication;
-      final oauth = GoogleAuthProvider.credential(
-        accessToken: tokens.accessToken,
-        idToken: tokens.idToken,
-      );
-      credential = await _auth.signInWithCredential(oauth);
+  static Future<void> loginWithEspochTicket(String ticket) async {
+    // 1. La ESPOCH confirma el ticket y nos dice quién es.
+    final espoch = await EspochCasService.validateTicket(ticket);
+    final email = espoch.espochEmail;
+    if (!isEspochEmail(email)) throw const NotEspochAccountException();
+
+    // 2. Entramos a Firebase (o creamos la cuenta si es la primera vez).
+    final password = _internalPassword(email);
+    UserCredential credential;
+    try {
+      credential = await _auth.signInWithEmailAndPassword(
+          email: email, password: password);
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'user-not-found' && e.code != 'invalid-credential') {
+        rethrow;
+      }
+      credential = await _auth.createUserWithEmailAndPassword(
+          email: email, password: password);
     }
-    await _requireOrMigrateProfile(credential.user, createIfNew: true);
-    return credential;
+
+    // 3. Creamos su perfil en 'usuarios' si es la primera vez y guardamos
+    //    los datos de la ESPOCH (usuario y cédula).
+    final extra = {
+      'espochUser': espoch.user,
+      if (espoch.cedula != null) 'cedula': espoch.cedula,
+    };
+    await _createProfileIfMissing(credential.user!,
+        name: espoch.displayName, extra: extra);
+    await _db
+        .collection('usuarios')
+        .doc(credential.user!.uid)
+        .set(extra, SetOptions(merge: true));
   }
 
   // --------------------------------------------------------------------------
-  // RECUPERACIÓN DE CONTRASEÑA
-  // Envía el correo oficial de Firebase con el enlace para crear una nueva clave
+  // CREA EL PERFIL EN 'usuarios' SI TODAVÍA NO EXISTE (rol 'estudiante')
   // --------------------------------------------------------------------------
-  static Future<void> sendPasswordReset(String email) =>
-      _auth.sendPasswordResetEmail(email: email);
-
-  // --------------------------------------------------------------------------
-  // REGISTRO DE NUEVO USUARIO
-  // Crea el usuario en Firebase Authentication y guarda su documento inicial
-  // en la colección 'usuarios' con el rol por defecto 'estudiante'.
-  // --------------------------------------------------------------------------
-  static Future<void> register(
-      String name, String email, String password) async {
-    final cred = await _auth.createUserWithEmailAndPassword(
-        email: email, password: password);
-    await _db.collection('usuarios').doc(cred.user!.uid).set({
-      'name': name,
+  static Future<void> _createProfileIfMissing(User user,
+      {String? name, Map<String, dynamic> extra = const {}}) async {
+    final ref = _db.collection('usuarios').doc(user.uid);
+    final snapshot = await ref.get();
+    if (snapshot.exists) return;
+    final email = user.email ?? '';
+    await ref.set({
+      'name': name ?? EspochUser(user: email).displayName,
       'email': email,
       'role': 'estudiante',
+      ...extra,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
-  // --------------------------------------------------------------------------
-  // VERIFICACIÓN DEL PERFIL DE USUARIO EN FIRESTORE
-  // Comprueba que exista el documento en la colección 'usuarios' o lo crea
-  // automáticamente si ingresa por primera vez con Google.
-  // --------------------------------------------------------------------------
-  static Future<void> _requireOrMigrateProfile(User? user,
-      {bool createIfNew = false}) async {
-    if (user == null) return;
-    final ref = _db.collection('usuarios').doc(user.uid);
-    final snapshot = await ref.get();
-    if (snapshot.exists) return;
-
-    if (createIfNew) {
-      await ref.set({
-        'name': user.displayName ?? user.email?.split('@').first ?? 'Usuario',
-        'email': user.email ?? '',
-        'role': 'estudiante',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      return;
-    }
-
-    await _auth.signOut();
-    throw const UserProfileMissingException();
+  // Clave interna de Firebase: se calcula a partir del correo y el secreto.
+  static String _internalPassword(String email) {
+    final digest =
+        Hmac(sha256, utf8.encode(_secret)).convert(utf8.encode(email));
+    return digest.toString();
   }
 
   // --------------------------------------------------------------------------
   // CIERRE DE SESIÓN
-  // Finaliza la sesión activa en Firebase Authentication
   // --------------------------------------------------------------------------
-  static Future<void> logout() => _auth.signOut();
+  // También borra las cookies de la página de la ESPOCH (y de Microsoft, si
+  // usó el botón Institucional), para que la próxima vez pida la cuenta.
+  static Future<void> logout() async {
+    try {
+      await WebViewCookieManager().clearCookies();
+    } catch (_) {
+      // En la versión web no hay WebView: no pasa nada.
+    }
+    await _auth.signOut();
+  }
 
   // --------------------------------------------------------------------------
   // FLUJO EN TIEMPO REAL DEL USUARIO ACTUAL
-  // Escucha los cambios en el documento del usuario en la colección 'usuarios'
+  // Sesiones viejas (Google o correos que no son ESPOCH) se cierran para que
+  // la persona entre otra vez con su cuenta ESPOCH.
   // --------------------------------------------------------------------------
   static Stream<AppUser> currentUser() async* {
     final user = _auth.currentUser;
     if (user == null) throw const UserProfileMissingException();
-    final signedInWithGoogle = user.providerData
-        .any((provider) => provider.providerId == 'google.com');
-    await _requireOrMigrateProfile(user, createIfNew: signedInWithGoogle);
+    if (!isEspochEmail(user.email)) {
+      await logout();
+      throw const NotEspochAccountException();
+    }
+
+    // La app abre el inicio apenas Firebase confirma la sesión, a veces antes
+    // de que el login termine de guardar el perfil (con el nombre correcto).
+    // Esperamos hasta 10 segundos; si aún no aparece, lo creamos aquí.
+    final ref = _db.collection('usuarios').doc(user.uid);
+    for (var i = 0; i < 20; i++) {
+      if ((await ref.get()).exists) break;
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    await _createProfileIfMissing(user);
     await for (final snapshot
         in _db.collection('usuarios').doc(user.uid).snapshots()) {
-      if (!snapshot.exists) throw const UserProfileMissingException();
+      if (!snapshot.exists) continue;
       yield AppUser.fromDoc(snapshot);
     }
   }
+}
+
+// ============================================================================
+// EXCEPCIÓN: LA CUENTA NO ES DE LA ESPOCH
+// ============================================================================
+class NotEspochAccountException implements Exception {
+  const NotEspochAccountException();
+
+  @override
+  String toString() =>
+      'Solo se puede ingresar con una cuenta institucional de la ESPOCH.';
 }
 
 // ============================================================================
