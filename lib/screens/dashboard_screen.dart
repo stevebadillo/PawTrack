@@ -242,25 +242,48 @@ class DashboardScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 14),
-            _CommunityShortcutCard(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CommunityScreen(user: user),
-                ),
-              ),
-            ),
-
-            // Tarjeta de Calendario (Exclusiva para el rol de Personal)
-            if (user.isStaff) ...[
-              const SizedBox(height: 14),
-              _CalendarQuickCard(
+            // Personal: La Manada y Calendario como tarjetas pequeñas,
+            // una al lado de la otra (igual que Mapa y Contactos).
+            if (user.isStaff)
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickCard(
+                      title: 'La Manada',
+                      icon: Icons.forum_rounded,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => CommunityScreen(user: user)),
+                      ),
+                      backgroundWidget: const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _QuickCard(
+                      title: 'Calendario de Salud',
+                      icon: Icons.calendar_month_rounded,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => CalendarScreen(user: user)),
+                      ),
+                      backgroundWidget: const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
+              )
+            else
+              // Estudiantes: se mantiene la tarjeta ancha de La Manada.
+              _CommunityShortcutCard(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => CalendarScreen(user: user)),
+                  MaterialPageRoute(
+                    builder: (_) => CommunityScreen(user: user),
+                  ),
                 ),
               ),
-            ],
 
             const SizedBox(height: 24),
 
@@ -1228,92 +1251,6 @@ class _CommunityShortcutCard extends StatelessWidget {
                       ),
                       const Icon(Icons.arrow_forward_rounded,
                           color: Colors.white, size: 21),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// Tarjeta de acceso rápido al Calendario (Personal)
-class _CalendarQuickCard extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _CalendarQuickCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 96,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Stack(
-              children: [
-                const Positioned(
-                  top: -20,
-                  right: -20,
-                  child: Icon(
-                    Icons.calendar_month_rounded,
-                    size: 100,
-                    color: Color(0xFFF1F5F9),
-                  ),
-                ),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0D3B73),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.calendar_month_rounded,
-                            color: Colors.white, size: 22),
-                      ),
-                      const SizedBox(width: 16),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Calendario de Salud',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF0B2545),
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right_rounded,
-                          color: Color(0xFF94A3B8)),
                     ],
                   ),
                 ),

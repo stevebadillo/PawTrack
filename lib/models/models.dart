@@ -57,6 +57,7 @@ class Dog {
   final String allergies; // Alergias conocidas
   final bool isSterilized; // Estado de esterilización
   final List<BreedPrediction> breedAnalysis;
+  final double coverAlignY; // Posición vertical de la foto de portada (-1 arriba, 1 abajo)
 
   Dog({
     required this.id,
@@ -72,6 +73,7 @@ class Dog {
     this.allergies = 'Ninguna conocida',
     this.isSterilized = true,
     this.breedAnalysis = const [],
+    this.coverAlignY = 0,
   });
 
   // Comparación por ID para que funcione correctamente en selectores (Dropdown)
@@ -101,6 +103,7 @@ class Dog {
               .map((e) => BreedPrediction.fromMap(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
+      coverAlignY: (m['coverAlignY'] as num?)?.toDouble() ?? 0,
     );
   }
 }

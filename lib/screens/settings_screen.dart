@@ -5,7 +5,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../models/models.dart';
 import '../services/ai_avatar_service.dart';
 import '../services/auth_service.dart';
@@ -745,12 +744,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ListTile(
                   leading: const Icon(
-                    Icons.lock_outline,
+                    Icons.badge_outlined,
                     color: Color(0xFF0F3E7D),
                     size: 22,
                   ),
                   title: const Text(
-                    'Cambiar contraseña ESPOCH',
+                    'Información de la cuenta',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
@@ -766,12 +765,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       bottom: Radius.circular(18),
                     ),
                   ),
-                  // La contraseña ahora es la de la cuenta ESPOCH (Yankay), así
-                  // que se cambia en la página oficial de la ESPOCH.
-                  onTap: () => launchUrl(
-                    Uri.parse('https://seguridad.espoch.edu.ec/cas/login'),
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  // Muestra los datos de la cuenta ESPOCH con la que entró.
+                  onTap: () => _showAccountInfo(context, widget.user),
                 ),
                 if (widget.user.isStaff) ...[
                   const Divider(
@@ -832,6 +827,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // INFORMACIÓN DE LA CUENTA
+  // La cuenta es la institucional de la ESPOCH, así que aquí solo se muestran
+  // sus datos. La contraseña se gestiona en la página oficial de la ESPOCH.
+  // --------------------------------------------------------------------------
+  void _showAccountInfo(BuildContext context, AppUser user) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Información de la cuenta',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0B2545),
+                ),
+              ),
+              const SizedBox(height: 14),
+              _accountRow(Icons.person_outline, 'Nombre', user.name),
+              _accountRow(Icons.mail_outline, 'Correo', user.email),
+              _accountRow(Icons.verified_user_outlined, 'Rol',
+                  user.isStaff ? 'Personal' : 'Estudiante'),
+              _accountRow(Icons.school_outlined, 'Tipo de cuenta',
+                  'Institucional ESPOCH'),
+              const SizedBox(height: 10),
+              const Text(
+                'Ingresas con tu cuenta de la ESPOCH (la misma de Yankay). '
+                'Tu contraseña se administra en el Sistema de Autenticación '
+                'ESPOCH, no en PawTrack.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF64748B),
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _accountRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: const Color(0xFF0F3E7D)),
+          const SizedBox(width: 12),
+          Text(
+            '$label: ',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0B2545),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '—' : value,
+              style: const TextStyle(color: Color(0xFF334155)),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

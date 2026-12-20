@@ -5,7 +5,7 @@ import '../models/models.dart';
 import '../widgets/profile_button.dart';
 import '../services/data_service.dart';
 import '../widgets/breed_analysis_card.dart';
-import '../widgets/ai_avatar_card.dart';
+import '../widgets/dog_cover.dart';
 import 'dog_ar_screen.dart';
 import 'dog_form_screen.dart';
 import 'medical_entry_screen.dart';
@@ -190,19 +190,7 @@ class DogDetailScreen extends StatelessWidget {
                         color: Color(0xFF06397b),
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (user.isStaff)
-                          IconButton(
-                            tooltip: 'Eliminar can',
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                color: Color(0xFFDC2626)),
-                            onPressed: () => _confirmDogDeletion(context, d),
-                          ),
-                        ProfileButton(user: user, size: 38),
-                      ],
-                    ),
+                    ProfileButton(user: user, size: 38),
                   ],
                 ),
               ),
@@ -211,102 +199,8 @@ class DogDetailScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
             children: [
-              // Top Warm Card
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF8EE),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFFDE7C7)),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: -10,
-                        left: -10,
-                        child: Icon(Icons.pets,
-                            size: 70,
-                            color: const Color(0xFFF9E4C5).withValues(alpha: 0.5)),
-                      ),
-                      Positioned(
-                        bottom: -15,
-                        right: -10,
-                        child: Icon(Icons.pets,
-                            size: 85,
-                            color: const Color(0xFFF9E4C5).withValues(alpha: 0.5)),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(18),
-                              child: SizedBox(
-                                width: 105,
-                                height: 115,
-                                child: d.photoUrl.isNotEmpty
-                                    ? Image.network(
-                                        d.photoUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) =>
-                                            _photoPlaceholder(),
-                                      )
-                                    : _photoPlaceholder(),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    d.name,
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFF0B2545),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  if (d.hasRedCollar)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                            color: const Color(0xFFFDE7C7)),
-                                      ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.circle,
-                                              color: Color(0xFFDC2626),
-                                              size: 8),
-                                          SizedBox(width: 6),
-                                          Text(
-                                            'Collar rojo',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: Color(0xFF0B2545),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              // Foto de portada con avatar IA, nombre y collar rojo
+              DogCover(dog: d, isStaff: user.isStaff),
               const SizedBox(height: 16),
 
               if (DogArScreen.modelAssetForDog(d.name) != null)
@@ -367,7 +261,6 @@ class DogDetailScreen extends StatelessWidget {
                 const SizedBox(height: 18),
               ],
 
-              AiAvatarCard(dog: d, canGenerate: user.isStaff),
               BreedAnalysisCard(breeds: d.breedAnalysis),
               _medicalFacts(d),
               const SizedBox(height: 20),
@@ -810,14 +703,5 @@ class DogDetailScreen extends StatelessWidget {
         );
       }
     }
-  }
-
-  Widget _photoPlaceholder() {
-    return Container(
-      color: const Color(0xFFF1F5FB),
-      child: const Center(
-        child: Icon(Icons.pets, size: 40, color: Color(0xFF93C5FD)),
-      ),
-    );
   }
 }

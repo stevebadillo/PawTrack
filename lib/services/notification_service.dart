@@ -40,6 +40,8 @@ class NotificationService {
   static StreamSubscription<RemoteMessage>? _onMessageSub;
   static StreamSubscription<QuerySnapshot>? _reportsSub;
   static StreamSubscription? _vaccinesSub;
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roleSub;
+  static String? _appliedRole;
   static OverlayEntry? _activeOverlay;
   static Timer? _overlayTimer;
 
@@ -55,13 +57,6 @@ class NotificationService {
     _currentUid = uid;
 
     final db = FirebaseFirestore.instance;
-    String role = 'estudiante';
-
-    try {
-      final userDoc = await db.collection('usuarios').doc(uid).get();
-      final userData = userDoc.data() ?? {};
-      role = (userData['role'] ?? 'estudiante').toString();
-    } catch (_) {}
 
     // 1. Configuración de Firebase Cloud Messaging (FCM)
     try {
@@ -99,17 +94,13 @@ class NotificationService {
         } catch (_) {}
       });
 
-      // Suscripción a temas (Topics) en plataformas nativas (Android / iOS)
+      // Suscripción a temas (Topics) en plataformas nativas (Android / iOS).
+      // El tema 'personal' depende del rol y se maneja en _applyRole.
       if (!kIsWeb) {
         if (previousUid != null && previousUid != uid) {
           await fcm.unsubscribeFromTopic('usuario_$previousUid');
         }
         await fcm.subscribeToTopic('usuario_$uid');
-        if (role == 'personal') {
-          await fcm.subscribeToTopic('personal');
-        } else {
-          await fcm.unsubscribeFromTopic('personal');
-        }
         await fcm.subscribeToTopic('todos');
       }
 
@@ -145,7 +136,46 @@ class NotificationService {
       // Firestore en tiempo real seguirán entregando las notificaciones.
     }
 
-    // 2. Listeners en tiempo real con Firestore (sin escrituras internas para evitar bucles)
+    // 2. Escucha el rol del usuario EN VIVO. Antes el rol se leía una sola
+    // vez al entrar: con el login ESPOCH el perfil a veces aún no existía en
+    // ese momento (quedaba como 'estudiante'), y si después le daban el rol
+    // 'personal' la app no se enteraba hasta reinstalarla. Ahora, cada vez
+    // que cambia el rol, se actualizan el tema 'personal' y los listeners.
+    _roleSub = db.collection('usuarios').doc(uid).snapshots().listen(
+      (snapshot) {
+        final role = (snapshot.data()?['role'] ?? 'estudiante').toString();
+        _applyRole(uid, role);
+      },
+      onError: (_) {},
+    );
+  }
+
+  /// Aplica el rol: suscribe (o quita) el tema 'personal' de FCM y reinicia
+  /// los listeners en tiempo real. Solo hace algo si el rol cambió.
+  static Future<void> _applyRole(String uid, String role) async {
+    if (role == _appliedRole) return;
+    _appliedRole = role;
+
+    await _reportsSub?.cancel();
+    await _vaccinesSub?.cancel();
+    _reportsSub = null;
+    _vaccinesSub = null;
+
+    if (!kIsWeb) {
+      try {
+        final fcm = FirebaseMessaging.instance;
+        if (role == 'personal') {
+          await fcm.subscribeToTopic('personal');
+        } else {
+          await fcm.unsubscribeFromTopic('personal');
+        }
+      } catch (_) {}
+    }
+
+    // Si mientras tanto el usuario cerró sesión, no se inicia nada.
+    if (_currentUid != uid) return;
+
+    // Listeners en tiempo real con Firestore (sin escrituras internas para evitar bucles)
     _startRealtimeListeners(
       uid: uid,
       isStaff: role == 'personal',
@@ -454,6 +484,9 @@ class NotificationService {
 
   static Future<void> dispose() async {
     _currentUid = null;
+    _appliedRole = null;
+    await _roleSub?.cancel();
+    _roleSub = null;
     _overlayTimer?.cancel();
     _activeOverlay?.remove();
     _activeOverlay = null;
