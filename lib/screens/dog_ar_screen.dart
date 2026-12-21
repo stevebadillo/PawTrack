@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../widgets/profile_button.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class DogArScreen extends StatefulWidget {
   final String dogName;
@@ -53,6 +54,18 @@ class _DogArScreenState extends State<DogArScreen> {
 
   bool _playing = true;
 
+  // Control del visor 3D. Lo usamos para pausar o reanudar la animación
+  // sin volver a cargar el modelo (antes se recargaba todo y daba lag).
+  WebViewController? _visor;
+
+  void _cambiarAnimacion() {
+    final reproducir = !_playing;
+    setState(() => _playing = reproducir);
+    _visor?.runJavaScript(
+      "document.querySelector('model-viewer').${reproducir ? 'play()' : 'pause()'}",
+    );
+  }
+
   List<String> get _arModes => switch (defaultTargetPlatform) {
         TargetPlatform.android => const ['scene-viewer'],
         TargetPlatform.iOS => const ['quick-look'],
@@ -100,17 +113,19 @@ class _DogArScreenState extends State<DogArScreen> {
           ),
           Expanded(
             child: ModelViewer(
-              key: ValueKey('${widget.dogName}-$_playing'),
+              key: ValueKey(widget.dogName),
+              onWebViewCreated: (controller) => _visor = controller,
               src: modelPath,
               alt: '$modelLabel en 3D',
               ar: true,
               arModes: _arModes,
               autoRotate: true,
               cameraControls: true,
-              autoPlay: _playing,
-              animationName: _playing ? _animationName : null,
+              autoPlay: true,
+              animationName: _animationName,
               backgroundColor: const Color(0xFFF8FAFC),
-              scale: '0.5 0.5 0.5',
+              // El perro se coloca apoyado en el suelo al usar AR.
+              arPlacement: ArPlacement.floor,
               loading: Loading.eager,
               reveal: Reveal.auto,
             ),
@@ -120,7 +135,7 @@ class _DogArScreenState extends State<DogArScreen> {
             child: Column(
               children: [
                 OutlinedButton.icon(
-                  onPressed: () => setState(() => _playing = !_playing),
+                  onPressed: _cambiarAnimacion,
                   icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
                   label: Text(
                     _playing
