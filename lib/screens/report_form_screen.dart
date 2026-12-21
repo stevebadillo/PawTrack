@@ -85,23 +85,6 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       );
       if (x != null) {
         if (mounted) setState(() => _checkingPhoto = true);
-        final labels = await _labeler.processImage(InputImage.fromFilePath(x.path));
-        final isDog = labels.any((label) {
-          final name = label.label.toLowerCase();
-          // ML Kit puede devolver la etiqueta en inglés o en español.
-          return (name == 'dog' || name == 'perro' || name == 'can') &&
-              label.confidence >= 0.65;
-        });
-
-        if (!isDog) {
-          if (mounted) {
-            setState(() => _checkingPhoto = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('La imagen debe mostrar claramente un canino.')),
-            );
-          }
-          return;
-        }
 
         final bytes = await x.readAsBytes();
         if (bytes.length > 5 * 1024 * 1024) {
@@ -113,27 +96,68 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
           }
           return;
         }
-        if (mounted) {
-          setState(() {
-          _photo = bytes;
-          _breedAnalysis = const [];
-        });
-        }
+
+        bool mlKitChecked = false;
+        bool isDog = false;
         try {
-          final breeds = await BreedAnalysisService.analyze(bytes);
-          if (mounted) setState(() => _breedAnalysis = breeds);
-        } catch (error) {
-          // Breed recognition is optional. Keep the report photo and allow
-          // the student to continue without an automatic breed suggestion.
-          debugPrint('Breed analysis unavailable: $error');
+          final labels =
+              await _labeler.processImage(InputImage.fromFilePath(x.path));
+          mlKitChecked = true;
+          isDog = labels.any((label) {
+            final name = label.label.toLowerCase();
+            // ML Kit puede devolver la etiqueta en inglés o en español.
+            return (name == 'dog' || name == 'perro' || name == 'can') &&
+                label.confidence >= 0.65;
+          });
+        } catch (mlError) {
+          // Si el dispositivo no soporta ML Kit nativo (ej. sin Google Play Services),
+          // se validará a continuación con el clasificador de razas en la nube.
+          debugPrint('ML Kit unavailable on device, falling back to cloud check: $mlError');
+        }
+
+        if (mlKitChecked && !isDog) {
           if (mounted) {
+            setState(() => _checkingPhoto = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('La imagen debe mostrar claramente un canino.')),
+            );
+          }
+          return;
+        }
+
+        List<BreedPrediction> breeds = const [];
+        try {
+          breeds = await BreedAnalysisService.analyze(bytes);
+        } catch (error) {
+          // Breed recognition is optional when ML Kit already confirmed a dog.
+          debugPrint('Breed analysis unavailable: $error');
+          if (mlKitChecked && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                   content: Text('No se pudieron analizar las razas: $error')),
             );
           }
-        } finally {
-          if (mounted) setState(() => _checkingPhoto = false);
+        }
+
+        // Si ML Kit falló en el dispositivo, exigimos que el detector en la nube
+        // confirme al menos una raza canina válida.
+        if (!mlKitChecked && breeds.isEmpty) {
+          if (mounted) {
+            setState(() => _checkingPhoto = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('La imagen debe mostrar claramente un canino.')),
+            );
+          }
+          return;
+        }
+
+        if (mounted) {
+          setState(() {
+            _photo = bytes;
+            _breedAnalysis = breeds;
+            _checkingPhoto = false;
+          });
         }
       }
     } catch (_) {
