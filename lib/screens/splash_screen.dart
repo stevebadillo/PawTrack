@@ -27,7 +27,7 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 3400),
     )
       ..addListener(() {
-        if (!_showDestination && _controller.value >= .72) {
+        if (!_showDestination && _controller.value >= .82) {
           setState(() => _showDestination = true);
         }
       })
@@ -38,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen>
       });
     _logo = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(.24, .43, curve: Curves.easeOutCubic),
+      curve: const Interval(.32, .45, curve: Curves.easeOutCubic),
     );
     _controller.forward();
   }
@@ -69,7 +69,7 @@ class _SplashScreenState extends State<SplashScreen>
               child: _buildSplash(),
               builder: (context, child) {
                 final fold = Curves.easeInOutCubic.transform(
-                  ((_controller.value - .76) / .24).clamp(0.0, 1.0),
+                  ((_controller.value - .82) / .18).clamp(0.0, 1.0),
                 );
                 return Transform(
                   alignment: Alignment.centerRight,
@@ -101,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Stack(
                     children: List.generate(4, (index) {
                       final progress =
-                          ((_controller.value - index * .045) / .14)
+                          ((_controller.value - index * .07) / .06)
                               .clamp(0.0, 1.0);
                       return Align(
                         alignment:
@@ -138,7 +138,7 @@ class _SplashScreenState extends State<SplashScreen>
                           Image.asset('assets/images/pawtrack_intro_logo.png'),
                     ),
                     const SizedBox(height: 24),
-                    const _PawTrail(),
+                    _PawTrail(animation: _controller),
                   ],
                 ),
               ),
@@ -151,19 +151,32 @@ class _SplashScreenState extends State<SplashScreen>
 }
 
 class _PawTrail extends StatelessWidget {
-  const _PawTrail();
+  final Animation<double> animation;
+
+  const _PawTrail({required this.animation});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(
-          9,
-          (index) => Padding(
-                padding: EdgeInsets.only(
-                    top: index.isEven ? 12 : 0, left: 5, right: 5),
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(9, (index) {
+          final progress = ((animation.value - .32 - index * .03) / .035)
+              .clamp(0.0, 1.0);
+          return Padding(
+            padding: EdgeInsets.only(
+                top: index.isEven ? 12 : 0, left: 5, right: 5),
+            child: Opacity(
+              opacity: progress,
+              child: Transform.scale(
+                scale: Curves.easeOut.transform(progress),
                 child: const Icon(Icons.pets, color: Colors.white, size: 15),
-              )),
+              ),
+            ),
+          );
+        }),
+      ),
     );
   }
 }
@@ -177,11 +190,11 @@ class _SplashBackground extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = animation.value;
     final wave = math.sin(t * math.pi * 4) * .025;
-    final close = Curves.easeInOut.transform(((t - .62) / .17).clamp(0.0, 1.0));
-    final topWidth = .36 + wave + .35 * close;
-    final topHeight = .14 + wave * .5 + .20 * close;
-    final bottomWidth = .36 - wave + .35 * close;
-    final bottomHeight = .14 - wave * .5 + .20 * close;
+    final close = Curves.easeInOut.transform(((t - .62) / .20).clamp(0.0, 1.0));
+    final topWidth = .36 + wave * (1 - close) + 1.64 * close;
+    final topHeight = .14 + wave * .5 * (1 - close) + 1.86 * close;
+    final bottomWidth = .36 - wave * (1 - close) + 1.64 * close;
+    final bottomHeight = .14 - wave * .5 * (1 - close) + 1.86 * close;
     final paint = Paint()..color = const Color(0xFFF7F8FC);
     final top = Path()
       ..moveTo(0, 0)
